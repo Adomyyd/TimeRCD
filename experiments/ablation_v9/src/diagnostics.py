@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from .models import unwrap_model
-from .losses import normal_reference_mask, reference_patch_size
+from .losses import normal_reference_mask, reference_conflict_atol, reference_patch_size
 import os
 import threading
 
@@ -237,7 +237,9 @@ class BatchDiagnostics:
         }
         reference_mask = None
         if "normal_reference" in output:
-            reference_mask = normal_reference_mask(batch, mask & batch["valid"], reference_patch_size(self.config))
+            reference_mask = normal_reference_mask(
+                batch, mask & batch["valid"], reference_patch_size(self.config), reference_conflict_atol(self.config)
+            )
             statistics["normal_reference_prediction"] = tensor_stats(output["normal_reference"])
             reference_errors = (output["normal_reference"].detach().cpu() - batch["x0"]).square()
             statistics["normal_reference_masked_squared_error"] = tensor_stats(reference_errors[reference_mask])
@@ -279,6 +281,8 @@ class BatchDiagnostics:
             "raw_mean": raw.mean(dim=0).tolist(), "raw_std_plus_eps": (raw.std(dim=0) + 1e-4).tolist(),
             "mask_seed": int(self.config["runtime"]["seed"]) + self.epoch * 1000003 + batch_index,
             "normal_reference_count": losses.get("normal_reference_count", 0),
+            "normal_reference_filtered_count": losses.get("normal_reference_filtered_count", 0),
+            "normal_reference_denominator": losses.get("normal_reference_denominator", 0),
             "mask_count": int(mask.sum()), "classification_count": int(losses["classification_count"]),
             "valid_points": int(batch["valid"].sum()), "padding_points": int((~batch["valid"]).sum()),
             "tensor_stats": statistics, "gradient_l2": grad_norm,

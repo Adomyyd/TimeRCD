@@ -4,7 +4,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from .data import PairedTimeSeriesDataset, collate_samples
-from .losses import classification_ce, compute_losses, reference_patch_size, NORMAL_REFERENCE_VARIANTS
+from .losses import classification_ce, compute_losses, reference_conflict_atol, reference_patch_size, NORMAL_REFERENCE_VARIANTS
 from .data import apply_input_mask, sample_patch_mask
 
 
@@ -39,7 +39,8 @@ def evaluate_model(model, config: dict, dataset_path: str, indices: list[int]) -
     reference_sums = {name: 0.0 for name in (
         "selected_normal", "selected_anomalous", "full_normal", "full_anomalous",
         "selected_changed", "full_changed", "copy_selected_changed", "copy_full_changed")}
-    reference_counts = {name: 0 for name in ("selected_changed", "full_changed")}
+    reference_counts = {name: 0 for name in (
+        "selected_changed", "full_changed", "filtered_points", "denominator_points")}
     counts = {
         "batches": 0,
         "selected_normal_points": 0,
@@ -73,6 +74,7 @@ def evaluate_model(model, config: dict, dataset_path: str, indices: list[int]) -
                 classification_padding=config["loss"].get("classification_padding", "ignore"),
                 normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
                 normal_reference_patch_size=reference_patch_size(config),
+                normal_reference_conflict_atol=reference_conflict_atol(config),
             )
             sums["total"] += float(losses["total"])
             sums["reconstruction"] += float(losses["reconstruction"])
@@ -112,6 +114,8 @@ def evaluate_model(model, config: dict, dataset_path: str, indices: list[int]) -
 
             copy_error = (batch_device["x"] - batch_device["x0"]).square()
             if "normal_reference" in output:
+                reference_counts["filtered_points"] += int(losses.get("normal_reference_filtered_count", 0))
+                reference_counts["denominator_points"] += int(losses.get("normal_reference_denominator", 0))
                 reference_error = (output["normal_reference"] - batch_device["x0"]).square()
                 for name, active in (("selected_normal", selected_normal),
                                      ("selected_anomalous", selected_anomalous),
@@ -181,6 +185,8 @@ def evaluate_model(model, config: dict, dataset_path: str, indices: list[int]) -
     }
     if config["experiment_id"] in NORMAL_REFERENCE_VARIANTS:
         result["normal_reference"] = sums["normal_reference"] / max(1, counts["batches"])
+        result["normal_reference_filtered_points"] = reference_counts["filtered_points"]
+        result["normal_reference_denominator_points"] = reference_counts["denominator_points"]
         for region in ("selected_normal", "selected_anomalous", "full_normal", "full_anomalous"):
             result["normal_reference_" + region] = reference_sums[region] / max(1, counts[region + "_points"])
         for region in ("selected_changed", "full_changed"):

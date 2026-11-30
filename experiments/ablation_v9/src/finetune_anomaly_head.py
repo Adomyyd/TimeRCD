@@ -65,7 +65,10 @@ def run(model, cfg, run_dir, plan):
     protocol = load_protocol()
     baseline = Path(plan['p1_baseline'])
     checks = []
-    scorer = detection_model(model)
+    # The archived scores used DataParallel; batch splitting affects kernels.
+    if torch.cuda.device_count() < 2:
+        raise RuntimeError('Zero-step parity requires both devices used by the reference eval')
+    scorer = detection_model(torch.nn.DataParallel(model, device_ids=[0, 1]))
     for _, p in real_targets(protocol['real_data_dir'])[:3]:
         x, labels, _, _ = read_real_series(p)
         prob, margin = score_series(scorer, x, protocol)

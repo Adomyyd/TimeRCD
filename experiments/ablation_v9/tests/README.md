@@ -10,9 +10,9 @@ python experiments/ablation_v9/tests/run_checks.py
 
 | 文件 | 作用 |
 |---|---|
-| test_config_contract.py、test_patch_parity.py | 当前配置与官方 patch/遮挡对齐 |
+| test_config_contract.py、test_patch_parity.py | 当前全部训练配置（含 P1-clean 与 P2）与官方 patch/遮挡对齐 |
 | test_padding_contract.py、test_parallel_contract.py | 两种 padding、全 batch 损失、多卡与检查点 |
-| test_p1_normal_reference.py | 新 P1 的监督、梯度、初始化和激活重算 |
+| test_p1_normal_reference.py | P1 / P1-clean / P2 的正常参考监督、冲突点过滤与固定分母梯度、`best_recon_cls.pth` 保留、初始化和激活重算 |
 | test_bucket_sampler.py、test_bench_contract.py | 分桶与测速入口行为 |
 | test_benchmark_eval.py | 官方推理/指标、双域评测、进程隔离与 NaN |
 | test_diagnostics.py、test_diagnostic_detail.py | 观测不改变更新/RNG、分频采集与事件现场 |

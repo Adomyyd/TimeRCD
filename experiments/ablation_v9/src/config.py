@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from .models import validate_parallel_config
-from .losses import NORMAL_REFERENCE_VARIANTS, reference_patch_size, validate_classification_padding
+from .losses import NORMAL_REFERENCE_VARIANTS, reference_conflict_atol, reference_patch_size, validate_classification_padding
 from .data import file_manifest
 from .models import build_model
 
@@ -174,6 +174,7 @@ def run_audit(config: ExperimentConfig) -> dict:
             "input_mode": config.raw["input"]["input_mode"],
             "target": config.raw["input"]["target"],
             "normal_reference_anomaly_patch_size": reference_patch_size(config.raw),
+            "normal_reference_conflict_atol": reference_conflict_atol(config.raw),
             "normal_reference_target": "x0" if model.normal_reference_head is not None else None,
             "normal_reference_weight": float(config.raw["loss"].get("normal_reference_weight", 0)),
             "encoder_patch_size": model.encoder.patch_size,

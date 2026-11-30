@@ -1,6 +1,6 @@
-# P0 / P1 / P2 消融实验
+# P0 / P1 / P1-clean / P2 消融实验
 
-P0 用遮挡后的观测训练观测重构和异常分类。P1 另在相同遮挡位置预测配对正常值。P2 只在含异常点的编码器 patch 内，用有效遮挡点预测配对正常值。正式检测都用未做训练遮挡的观测和分类头。结果见 [RESULTS.md](RESULTS.md)。
+P0 用遮挡后的观测训练观测重构和异常分类。P1 另在相同遮挡位置预测配对正常值。P1-clean（`p1_mask_x_normal_clean`）在正常参考损失分子中排除 `Y=0` 且 `|X-X0|>1e-5` 的阶跃冲突遮挡点，分母固定为全部有效遮挡点 `|M ∩ V|`。P2 只在含异常点的编码器 patch 内，用有效遮挡点预测配对正常值。正式检测都用未做训练遮挡的观测和分类头。结果见 [RESULTS.md](RESULTS.md)。
 
 ## 准备与检查
 
@@ -17,7 +17,7 @@ CUDA_VISIBLE_DEVICES=0 python experiments/ablation_v9/run_experiment.py \
 
 ## 双卡训练
 
-三组共同使用 official padding、总 batch 32、长度分桶和 seed72。梯度裁剪上限为 5，学习率第 1 轮由 `5e-5` 升至 `5e-4`，随后按更新步余弦降至第 50 轮末 `5e-5`，允许早停。按需选择一条命令。P2 正式训练关闭诊断，保留每 100 批的常规损失日志。
+稳定版各组共同使用 official padding、总 batch 32、长度分桶和 seed72。梯度裁剪上限为 5，学习率第 1 轮由 `5e-5` 升至 `5e-4`，随后按更新步余弦降至第 50 轮末 `5e-5`，允许早停。按需选择一条命令。P1-clean 与 P2 正式训练关闭逐批重型诊断，保留每 100 批常规损失日志与 `optimization.jsonl` 裁剪记录；P1-clean 另额外保存 `valid_recon + valid_cls` 最优的 `checkpoints/best_recon_cls.pth`。
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 python -u experiments/ablation_v9/run_experiment.py \
@@ -37,12 +37,17 @@ CUDA_VISIBLE_DEVICES=0,1 python -u experiments/ablation_v9/run_experiment.py \
   --diagnostic-max-events 12 --checkpoint-keep-last 2
 
 CUDA_VISIBLE_DEVICES=0,1 python -u experiments/ablation_v9/run_experiment.py \
+  --config experiments/ablation_v9/configs/p1_mask_x_normal_clean_official_stable.json \
+  --run-id "p1_clean_official_stable_$(date +%Y%m%d_%H%M%S)" \
+  --parallel data_parallel --gpu-ids 0 1 --batch-size 32 --mode train --checkpoint-keep-last 2
+
+CUDA_VISIBLE_DEVICES=0,1 python -u experiments/ablation_v9/run_experiment.py \
   --config experiments/ablation_v9/configs/p2_mask_x_normal_anomaly_patch_official_stable.json \
   --run-id "p2_official_stable_$(date +%Y%m%d_%H%M%S)" \
   --parallel data_parallel --gpu-ids 0 1 --batch-size 32 --mode train --checkpoint-keep-last 2
 ```
 
-换卡时改 `CUDA_VISIBLE_DEVICES` 中的物理卡编号，`--gpu-ids 0 1` 是两张可见卡的相对编号。产物在 `experiments/ablation_v9/runs/<run-id>/`，已有目录拒绝覆盖。数据加载后写 `train.log`，正常参考损失在 P1 和 P2 显示。命令保留 best、最近两轮，开启诊断时还保留首次事件前驱。梯度及现场字段见[运行说明](RUNTIME_NOTES.md#优化恢复和诊断)。
+换卡时改 `CUDA_VISIBLE_DEVICES` 中的物理卡编号，`--gpu-ids 0 1` 是两张可见卡的相对编号。产物在 `experiments/ablation_v9/runs/<run-id>/`，已有目录拒绝覆盖。数据加载后写 `train.log`，正常参考损失在 P1、P1-clean 和 P2 显示。命令保留 best、最近两轮，开启诊断时还保留首次事件前驱。梯度及现场字段见[运行说明](RUNTIME_NOTES.md#优化恢复和诊断)。
 
 ## 单卡与 padding 对照
 
@@ -97,6 +102,10 @@ CUDA_VISIBLE_DEVICES=0,1 python -u experiments/ablation_v9/run_experiment.py \
 `--epochs` 是总上限，稳定版恢复原调度位置。当前 run 只保留 best 与末轮检查点，示例用末轮 `epoch_0030.pth`。训练输出、开关细节和 `bench` 等模式见[运行说明](RUNTIME_NOTES.md)。
 
 历史审计正文集中在 `experiments/_archive/audits_history_20261110_20261121.tar.gz`，按包内同名路径引用；当前保留的证据见[审计索引](audits/README.md)。
+
+### 干净正常参考对照队列（2026-11-30）
+
+`audits/p1_clean_20261130/queue.sh` 串行执行 `p1_clean_official_stable_20261130_1034` 双卡训练与 `best.pth` 的 `--eval-real-only` 正式评测；若 `best_recon_cls.pth` 与 `best.pth` 落在不同轮次，队列自动追加 `best_recon_cls.pth` 的同口径 `real700` 评测。400k 冲突点核查与真实 700 条分层依据见 [审计说明](audits/p1_clean_20261130/README.md)。
 
 ### 冻结编码器实验（2026-11-25）
 

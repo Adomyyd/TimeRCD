@@ -16,7 +16,7 @@ from .data import (
     sample_lengths,
 )
 from .evaluate import evaluate_model
-from .losses import compute_losses, reference_patch_size, NORMAL_REFERENCE_VARIANTS
+from .losses import compute_losses, reference_conflict_atol, reference_patch_size, NORMAL_REFERENCE_VARIANTS
 from .models import parallel_record, resolve_device, unwrap_model
 from .data import apply_input_mask, sample_patch_mask
 import copy
@@ -79,6 +79,7 @@ def run_smoke(model, config: dict) -> dict:
         classification_padding=config["loss"].get("classification_padding", "ignore"),
         normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
         normal_reference_patch_size=reference_patch_size(config),
+                normal_reference_conflict_atol=reference_conflict_atol(config),
     )
     losses["total"].backward()
     return {
@@ -182,7 +183,12 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         handle.write(patch_log)
     best_loss = float("inf")
     best_epoch = -1
+    best_recon_cls_loss = float("inf")
+    best_recon_cls_epoch = -1
     stale = 0
+    conflict_atol = reference_conflict_atol(config)
+    last_epoch_filtered_points = 0
+    last_epoch_reference_denominator = 0
     run_start = time.time()
 
     # OPTIONAL DIAGNOSTICS: remove this block and the other marked blocks freely.
@@ -201,6 +207,8 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
             control.verify_resume(restored.get("optimization_control"), start_epoch)
         best_loss = float(restored["best_loss"])
         best_epoch = int(restored["best_epoch"])
+        best_recon_cls_loss = float(restored.get("best_recon_cls_loss", float("inf")))
+        best_recon_cls_epoch = int(restored.get("best_recon_cls_epoch", -1))
         stale = int(restored["stale"])
         # Restore AFTER model/optimizer/loader/diagnostic setup, immediately before iteration.
         restore_rng(restored["rng"])
@@ -228,6 +236,9 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         batches = 0
         padded_points = 0
         valid_points = 0
+        epoch_filtered_points = 0
+        epoch_reference_denominator = 0
+        epoch_clipped_steps = 0
         for batch_index, batch in enumerate(train_loader):
             control.begin_step(epoch * len(train_loader) + batch_index)
             optimizer.zero_grad(set_to_none=True)
@@ -255,6 +266,7 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
                 classification_padding=config["loss"].get("classification_padding", "ignore"),
                 normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
                 normal_reference_patch_size=reference_patch_size(config),
+                normal_reference_conflict_atol=reference_conflict_atol(config),
             )
             losses["total"].backward()
             optimization_record, raw_norms = control.inspect(unwrap_model(model), losses["total"])
@@ -266,6 +278,8 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
             # END OPTIONAL DIAGNOSTICS
             applied_control = control.apply(unwrap_model(model), optimization_record)
             if applied_control is not None:
+                if applied_control.get("clipped", False):
+                    epoch_clipped_steps += 1
                 with (run_dir / "optimization.jsonl").open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps(dict(epoch=epoch, batch=batch_index, **applied_control)) + "\n")
             optimizer.step()
@@ -285,6 +299,8 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
             batches += 1
             padded_points += int((~batch["valid"]).sum())
             valid_points += int(batch["valid"].sum())
+            epoch_filtered_points += int(losses.get("normal_reference_filtered_count", 0))
+            epoch_reference_denominator += int(losses.get("normal_reference_denominator", 0))
 
             if batch_index % log_freq == 0:
                 now = time.time()
@@ -318,6 +334,19 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         validation = evaluate_model(model, config, config["data"]["path"], test_indices)
         validation_seconds = time.time() - epoch_start - epoch_seconds
         validation_loss = float(validation["valid_total"])
+        recon_cls_loss = float(validation.get("reconstruction", 0.0)) + float(validation.get("valid_classification", 0.0))
+        last_epoch_filtered_points = epoch_filtered_points
+        last_epoch_reference_denominator = epoch_reference_denominator
+        clean_extra_log = (
+            f"  Validation Recon+Cls Loss: {recon_cls_loss:.4f}\n"
+            f"  Normal Reference Filtered (train): {epoch_filtered_points}/{epoch_reference_denominator} "
+            f"({epoch_filtered_points / max(1, epoch_reference_denominator):.4f})\n"
+            f"  Normal Reference Filtered (valid): {validation.get('normal_reference_filtered_points', 0)}/"
+            f"{validation.get('normal_reference_denominator_points', 0)} "
+            f"({validation.get('normal_reference_filtered_points', 0) / max(1, validation.get('normal_reference_denominator_points', 0)):.4f})\n"
+            f"  Epoch Clipped Batches: {epoch_clipped_steps}/{batches} ({epoch_clipped_steps / max(1, batches):.6f})\n"
+            if conflict_atol is not None else ""
+        )
         epoch_log = (
             f"epoch={epoch} train_loss={average_total:.8f} "
             f"validation_loss={validation_loss:.8f} padding_fraction={padding_fraction:.4f}\n"
@@ -331,6 +360,7 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
             f"  Validation Anomaly Loss (valid): {float(validation.get('valid_classification', 0)):.4f}\n"
             f"  Validation Objective Loss: {float(validation['total']):.4f}\n"
             f"  Validation Valid Total Loss (selection): {validation_loss:.4f}\n"
+            f"{clean_extra_log}"
             f"  Padding Fraction: {padding_fraction:.4f}\n"
             f"  Epoch Time: train={epoch_seconds:.1f}s validation={validation_seconds:.1f}s "
             f"per_batch={epoch_seconds / max(1, batches):.4f}s\n"
@@ -359,6 +389,10 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         if diagnostics is not None:
             diagnostics.end_epoch(epoch, checkpoint_dir / f"epoch_{epoch:04d}.pth")
         # END OPTIONAL DIAGNOSTICS
+        if conflict_atol is not None and recon_cls_loss < best_recon_cls_loss:
+            best_recon_cls_loss = recon_cls_loss
+            best_recon_cls_epoch = epoch
+            torch.save(checkpoint, checkpoint_dir / "best_recon_cls.pth")
         if validation_loss < best_loss:
             best_loss = validation_loss
             best_epoch = epoch
@@ -373,10 +407,17 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
     if diagnostics is not None:
         diagnostics.close()
     # END OPTIONAL DIAGNOSTICS
-    return {"status": "completed", "best_epoch": best_epoch, "best_validation_loss": best_loss,
-            "selection_metric": "valid_total",
-            "batch_sampler": batch_sampler_kind,
-            "classification_padding": config["loss"].get("classification_padding", "ignore")}
+    summary = {"status": "completed", "best_epoch": best_epoch, "best_validation_loss": best_loss,
+               "selection_metric": "valid_total",
+               "batch_sampler": batch_sampler_kind,
+               "classification_padding": config["loss"].get("classification_padding", "ignore")}
+    if conflict_atol is not None:
+        summary["best_recon_cls_epoch"] = best_recon_cls_epoch
+        summary["best_recon_cls_loss"] = best_recon_cls_loss
+        summary["normal_reference_conflict_atol"] = conflict_atol
+        summary["last_epoch_normal_reference_filtered_points"] = last_epoch_filtered_points
+        summary["last_epoch_normal_reference_denominator_points"] = last_epoch_reference_denominator
+    return summary
 
 
 def _sync_devices() -> None:
@@ -443,6 +484,7 @@ def benchmark(model, config: dict, run_dir: Path, max_batches: int, warmup: int 
             classification_padding=config["loss"].get("classification_padding", "ignore"),
             normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
             normal_reference_patch_size=reference_patch_size(config),
+                normal_reference_conflict_atol=reference_conflict_atol(config),
         )
         losses["total"].backward()
         optimization_record, _ = control.inspect(unwrap_model(model), losses["total"])
@@ -602,6 +644,14 @@ def restore_training(checkpoint_path, model, optimizer, config, run_dir):
     optimizer.load_state_dict(payload["optimizer_state_dict"])
     destination = Path(run_dir) / "checkpoints/best.pth"
     shutil.copyfile(source_best, destination)
+    source_best_rc = source_run / "checkpoints/best_recon_cls.pth"
+    if source_best_rc.is_file():
+        shutil.copyfile(source_best_rc, Path(run_dir) / "checkpoints/best_recon_cls.pth")
+        rc_payload = torch.load(source_best_rc, map_location="cpu", weights_only=False)
+        rc_val = rc_payload["validation"]
+        state["best_recon_cls_epoch"] = int(rc_payload["epoch"])
+        state["best_recon_cls_loss"] = float(rc_val.get("reconstruction", 0.0)) + float(rc_val.get("valid_classification", 0.0))
+        del rc_payload
     provenance = {
         "source_run": source_run.name, "source_checkpoint": checkpoint_path.name,
         "checkpoint_sha256": _sha256(checkpoint_path),
