@@ -103,9 +103,10 @@ CUDA_VISIBLE_DEVICES=0,1 python -u experiments/ablation_v9/run_experiment.py \
 
 历史审计正文集中在 `experiments/_archive/audits_history_20261110_20261121.tar.gz`，按包内同名路径引用；当前保留的证据见[审计索引](audits/README.md)。
 
-### 干净正常参考对照队列（2026-11-30）
+### 干净正常参考对照（2026-11-30，已完成）与第 2 层快速验证（2026-12-02，运行中）
 
-`audits/p1_clean_20261130/queue.sh` 串行执行 `p1_clean_official_stable_20261130_1034` 双卡训练与 `best.pth` 的 `--eval-real-only` 正式评测；若 `best_recon_cls.pth` 与 `best.pth` 落在不同轮次，队列自动追加 `best_recon_cls.pth` 的同口径 `real700` 评测。400k 冲突点核查与真实 700 条分层依据见 [审计说明](audits/p1_clean_20261130/README.md)。
+- `audits/p1_clean_20261130/queue.sh` 已完成 `p1_clean_official_stable_20261130_1610` 双卡训练（ep21 `best.pth`、ep19 `best_recon_cls.pth`）及两份权重的 `--eval-real-only` 正式评测，结果已录入 [RESULTS.md](RESULTS.md)，审计依据见 [P1-clean 审计说明](audits/p1_clean_20261130/README.md)。
+- `audits/layer2_norm_probe_20261202/queue.sh` 在同 `80k` 子集上串行运行 `final_norm="none"` 与 `final_norm="rms_post_proj"` 配对快速验证及 700 条全量推理探针 `fast_probe_real700.py`，说明见 [第 2 层探针说明](audits/layer2_norm_probe_20261202/README.md)。
 
 ### 冻结编码器实验（2026-11-25）
 

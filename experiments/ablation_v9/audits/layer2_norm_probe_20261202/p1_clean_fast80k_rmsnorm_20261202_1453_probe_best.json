@@ -1,0 +1,172 @@
+{
+  "run_dir": "p1_clean_fast80k_rmsnorm_20261202_1453",
+  "checkpoint": "best.pth",
+  "checkpoint_epoch": 16,
+  "experiment_id": "p1_mask_x_normal_clean",
+  "final_norm": "rms_post_proj",
+  "max_samples": 80000,
+  "elapsed_seconds": 26.75,
+  "all": {
+    "count": 700,
+    "series_macro_auc_pr": 0.5098075016851268,
+    "series_macro_auc_roc": 0.8876447186604571,
+    "group_macro_auc_pr": 0.39802249398355516,
+    "group_macro_auc_roc": 0.7918891648229741,
+    "group_auc_pr": {
+      "IOPS": 0.37011566378531074,
+      "MGAB": 0.013875426586606673,
+      "NAB": 0.4085104304401219,
+      "NEK": 0.7650966613458784,
+      "Power": 0.1012829187522352,
+      "SED": 0.530917804479163,
+      "Stock": 0.1305396482128033,
+      "TODS": 0.5713833858807328,
+      "UCR": 0.30550602573608154,
+      "WSD": 0.3683874354837044,
+      "YAHOO": 0.8126320331164691
+    },
+    "norm_max_gt30": 0,
+    "norm_max_gt50": 0,
+    "norm_max_gt100": 0,
+    "max_logit_gt17": 2,
+    "mean_y1_logit": 1.6792533046294873,
+    "mean_y0_logit": -5.336271237986429,
+    "mean_logit_gap": 7.015245576316668,
+    "max_h_abs": 3.8475048542022705,
+    "max_h_l2": 13.634256362915039,
+    "p95_h_l2": 12.635225868225097,
+    "h_l2_gt1000": 0,
+    "h_l2_gt2000": 0
+  },
+  "ref_exploded31": {
+    "count": 31,
+    "series_macro_auc_pr": 0.34440075855855545,
+    "series_macro_auc_roc": 0.899394192029393,
+    "group_macro_auc_pr": 0.4154209919567974,
+    "group_macro_auc_roc": 0.8238687543164476,
+    "group_auc_pr": {
+      "IOPS": 0.35405715639827084,
+      "NAB": 0.1454507662429261,
+      "UCR": 0.1938688188353921,
+      "WSD": 0.5462282183073981,
+      "YAHOO": 0.8374999999999999
+    },
+    "norm_max_gt30": 0,
+    "norm_max_gt50": 0,
+    "norm_max_gt100": 0,
+    "max_logit_gt17": 0,
+    "mean_y1_logit": 2.0505756966529356,
+    "mean_y0_logit": -5.194609757392637,
+    "mean_logit_gap": 7.245185454045573,
+    "max_h_abs": 3.539154052734375,
+    "max_h_l2": 13.634256362915039,
+    "p95_h_l2": 12.814027786254883,
+    "h_l2_gt1000": 0,
+    "h_l2_gt2000": 0
+  },
+  "ref_non_exploded669": {
+    "count": 669,
+    "series_macro_auc_pr": 0.5175414519670629,
+    "series_macro_auc_roc": 0.8870953466024827,
+    "group_macro_auc_pr": 0.3993130843472423,
+    "group_macro_auc_roc": 0.7911701950027237,
+    "group_auc_pr": {
+      "IOPS": 0.3788748496327871,
+      "MGAB": 0.013875426586606673,
+      "NAB": 0.418253380965944,
+      "NEK": 0.7650966613458784,
+      "Power": 0.1012829187522352,
+      "SED": 0.530917804479163,
+      "Stock": 0.1305396482128033,
+      "TODS": 0.5713833858807328,
+      "UCR": 0.31336780086993293,
+      "WSD": 0.35641738279364815,
+      "YAHOO": 0.8124346682999333
+    },
+    "norm_max_gt30": 0,
+    "norm_max_gt50": 0,
+    "norm_max_gt100": 0,
+    "max_logit_gt17": 2,
+    "mean_y1_logit": 1.6618913224986775,
+    "mean_y0_logit": -5.34283552184055,
+    "mean_logit_gap": 7.004494239650611,
+    "max_h_abs": 3.8475048542022705,
+    "max_h_l2": 13.250627517700195,
+    "p95_h_l2": 12.623433494567871,
+    "h_l2_gt1000": 0,
+    "h_l2_gt2000": 0
+  },
+  "norm_max_gt50_by_group": {},
+  "top10_norm_max": [
+    {
+      "series_id": "056_WSD_id_28_WebService_tr_4559_1st_9689",
+      "group": "WSD",
+      "norm_max": 14.78,
+      "h_max_l2": 12.5,
+      "auc_pr": 1.38
+    },
+    {
+      "series_id": "132_WSD_id_104_WebService_tr_4037_1st_4137",
+      "group": "WSD",
+      "norm_max": 14.03,
+      "h_max_l2": 12.7,
+      "auc_pr": 70.5
+    },
+    {
+      "series_id": "084_WSD_id_56_WebService_tr_4559_1st_9616",
+      "group": "WSD",
+      "norm_max": 12.65,
+      "h_max_l2": 12.2,
+      "auc_pr": 2.97
+    },
+    {
+      "series_id": "028_NAB_id_28_Facility_tr_1007_1st_3447",
+      "group": "NAB",
+      "norm_max": 12.52,
+      "h_max_l2": 12.0,
+      "auc_pr": 21.95
+    },
+    {
+      "series_id": "375_UCR_id_73_Medical_tr_47500_1st_123000",
+      "group": "UCR",
+      "norm_max": 12.48,
+      "h_max_l2": 12.6,
+      "auc_pr": 4.78
+    },
+    {
+      "series_id": "025_NAB_id_25_WebService_tr_3958_1st_4614",
+      "group": "NAB",
+      "norm_max": 12.21,
+      "h_max_l2": 12.3,
+      "auc_pr": 8.71
+    },
+    {
+      "series_id": "412_UCR_id_110_Medical_tr_7500_1st_16900",
+      "group": "UCR",
+      "norm_max": 12.03,
+      "h_max_l2": 12.2,
+      "auc_pr": 17.37
+    },
+    {
+      "series_id": "477_UCR_id_175_Medical_tr_7500_1st_17000",
+      "group": "UCR",
+      "norm_max": 12.03,
+      "h_max_l2": 12.2,
+      "auc_pr": 11.59
+    },
+    {
+      "series_id": "342_UCR_id_40_Medical_tr_7500_1st_17000",
+      "group": "UCR",
+      "norm_max": 12.02,
+      "h_max_l2": 12.2,
+      "auc_pr": 1.06
+    },
+    {
+      "series_id": "363_UCR_id_61_Medical_tr_7500_1st_16000",
+      "group": "UCR",
+      "norm_max": 12.02,
+      "h_max_l2": 12.8,
+      "auc_pr": 7.62
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+[
+  {
+    "series_id": "003_NAB_id_3_WebService_tr_1362_1st_1462",
+    "group": "NAB",
+    "p1_clean_ep21_norm_max": 115.361
+  },
+  {
+    "series_id": "041_WSD_id_13_WebService_tr_4296_1st_5196",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 112.352
+  },
+  {
+    "series_id": "045_WSD_id_17_WebService_tr_2566_1st_2666",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 168.072
+  },
+  {
+    "series_id": "057_WSD_id_29_WebService_tr_2229_1st_2329",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 92.832
+  },
+  {
+    "series_id": "076_WSD_id_48_WebService_tr_3821_1st_7083",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 133.112
+  },
+  {
+    "series_id": "082_WSD_id_54_WebService_tr_4437_1st_4805",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 293.596
+  },
+  {
+    "series_id": "086_WSD_id_58_WebService_tr_4436_1st_9529",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 214.329
+  },
+  {
+    "series_id": "109_WSD_id_81_WebService_tr_3175_1st_3275",
+    "group": "WSD",
+    "p1_clean_ep21_norm_max": 463.751
+  },
+  {
+    "series_id": "260_IOPS_id_1_WebService_tr_5000_1st_11804",
+    "group": "IOPS",
+    "p1_clean_ep21_norm_max": 305.758
+  },
+  {
+    "series_id": "263_IOPS_id_4_WebService_tr_3482_1st_3582",
+    "group": "IOPS",
+    "p1_clean_ep21_norm_max": 139.085
+  },
+  {
+    "series_id": "264_IOPS_id_5_WebService_tr_11665_1st_11765",
+    "group": "IOPS",
+    "p1_clean_ep21_norm_max": 245.074
+  },
+  {
+    "series_id": "265_IOPS_id_6_WebService_tr_6453_1st_6553",
+    "group": "IOPS",
+    "p1_clean_ep21_norm_max": 529.339
+  },
+  {
+    "series_id": "272_IOPS_id_13_WebService_tr_3442_1st_3542",
+    "group": "IOPS",
+    "p1_clean_ep21_norm_max": 71.141
+  },
+  {
+    "series_id": "276_IOPS_id_17_WebService_tr_19197_1st_19297",
+    "group": "IOPS",
+    "p1_clean_ep21_norm_max": 228.06
+  },
+  {
+    "series_id": "358_UCR_id_56_Facility_tr_10500_1st_29080",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 685.401
+  },
+  {
+    "series_id": "367_UCR_id_65_Medical_tr_9567_1st_16000",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 574.027
+  },
+  {
+    "series_id": "370_UCR_id_68_Medical_tr_9625_1st_12240",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 610.136
+  },
+  {
+    "series_id": "375_UCR_id_73_Medical_tr_47500_1st_123000",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 220.812
+  },
+  {
+    "series_id": "378_UCR_id_76_Medical_tr_9594_1st_11111",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 613.928
+  },
+  {
+    "series_id": "404_UCR_id_102_Facility_tr_13750_1st_52600",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 1007.227
+  },
+  {
+    "series_id": "408_UCR_id_106_Medical_tr_9594_1st_11111",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 719.437
+  },
+  {
+    "series_id": "420_UCR_id_118_Facility_tr_13750_1st_52600",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 1172.018
+  },
+  {
+    "series_id": "447_UCR_id_145_Medical_tr_9625_1st_12240",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 650.838
+  },
+  {
+    "series_id": "454_UCR_id_152_Medical_tr_9625_1st_20950",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 654.9
+  },
+  {
+    "series_id": "457_UCR_id_155_Medical_tr_49999_1st_143000",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 319.896
+  },
+  {
+    "series_id": "461_UCR_id_159_Medical_tr_45096_1st_131200",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 154.996
+  },
+  {
+    "series_id": "508_UCR_id_206_Medical_tr_9567_1st_16000",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 788.764
+  },
+  {
+    "series_id": "518_UCR_id_216_Medical_tr_9625_1st_20950",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 671.107
+  },
+  {
+    "series_id": "520_UCR_id_218_Medical_tr_9567_1st_16000",
+    "group": "UCR",
+    "p1_clean_ep21_norm_max": 792.857
+  },
+  {
+    "series_id": "599_YAHOO_id_49_WebService_tr_500_1st_653",
+    "group": "YAHOO",
+    "p1_clean_ep21_norm_max": 54.306
+  },
+  {
+    "series_id": "674_YAHOO_id_124_WebService_tr_500_1st_514",
+    "group": "YAHOO",
+    "p1_clean_ep21_norm_max": 89.035
+  }
+]

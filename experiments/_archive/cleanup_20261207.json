@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-07",
+  "generated_utc": "2026-12-07T02:37:06.717816+00:00",
+  "deleted_checkpoints": [
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_official_stable_20261130_1610/checkpoints/epoch_0027.pth",
+      "bytes": 460610322,
+      "reason": "intermediate_epoch_superseded_by_epoch_0028_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_baseline_20261202_1453/checkpoints/best_recon_cls.pth",
+      "bytes": 460612274,
+      "reason": "exact_duplicate_of_best_ep18_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_baseline_20261202_1453/checkpoints/epoch_0018.pth",
+      "bytes": 460610386,
+      "reason": "exact_duplicate_of_best_ep18_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_baseline_20261202_1453/checkpoints/epoch_0019.pth",
+      "bytes": 460610386,
+      "reason": "unprobed_final_epoch_diagnostic_80k_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_rmsnorm_20261202_1453/checkpoints/best_recon_cls.pth",
+      "bytes": 460616582,
+      "reason": "exact_duplicate_of_best_ep16_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_rmsnorm_20261202_1453/checkpoints/epoch_0018.pth",
+      "bytes": 460614678,
+      "reason": "intermediate_epoch_diagnostic_80k_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_rmsnorm_20261202_1453/checkpoints/epoch_0019.pth",
+      "bytes": 460614678,
+      "reason": "unprobed_final_epoch_diagnostic_80k_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_logrmsnorm_20261203_1339/checkpoints/best_recon_cls.pth",
+      "bytes": 460616582,
+      "reason": "exact_duplicate_of_best_ep17_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_logrmsnorm_20261203_1339/checkpoints/epoch_0018.pth",
+      "bytes": 460614678,
+      "reason": "intermediate_epoch_diagnostic_80k_cleanup_20261207"
+    },
+    {
+      "path": "experiments/ablation_v9/runs/p1_clean_fast80k_logrmsnorm_20261203_1339/checkpoints/epoch_0019.pth",
+      "bytes": 460614678,
+      "reason": "unprobed_final_epoch_diagnostic_80k_cleanup_20261207"
+    }
+  ],
+  "compressed_files": [
+    {
+      "src": "experiments/ablation_v9/runs/p1_clean_official_stable_20261130_1610/optimization.jsonl",
+      "dst": "experiments/ablation_v9/runs/p1_clean_official_stable_20261130_1610/optimization.jsonl.gz",
+      "orig_bytes": 107186908,
+      "gz_bytes": 10369250,
+      "sha256": "1b83c4dc71e84a4da7c1185f881c9ee062e83603a73d08caee1c1907a540bbc4"
+    },
+    {
+      "src": "experiments/ablation_v9/runs/p1_clean_fast80k_baseline_20261202_1453/optimization.jsonl",
+      "dst": "experiments/ablation_v9/runs/p1_clean_fast80k_baseline_20261202_1453/optimization.jsonl.gz",
+      "orig_bytes": 14690034,
+      "gz_bytes": 1472350,
+      "sha256": "889c24f779b2c97270b5ac49397172daaba26e26c8ad16681f4127032d7787b2"
+    },
+    {
+      "src": "experiments/ablation_v9/runs/p1_clean_fast80k_rmsnorm_20261202_1453/optimization.jsonl",
+      "dst": "experiments/ablation_v9/runs/p1_clean_fast80k_rmsnorm_20261202_1453/optimization.jsonl.gz",
+      "orig_bytes": 14718980,
+      "gz_bytes": 1469231,
+      "sha256": "04afdeade702ac5403adda3913c5e6a42f7f7cb960f87aa806290cf718c85eab"
+    },
+    {
+      "src": "experiments/ablation_v9/runs/p1_clean_fast80k_logrmsnorm_20261203_1339/optimization.jsonl",
+      "dst": "experiments/ablation_v9/runs/p1_clean_fast80k_logrmsnorm_20261203_1339/optimization.jsonl.gz",
+      "orig_bytes": 14708842,
+      "gz_bytes": 1470226,
+      "sha256": "50cf88eb0497a771dc2227409137ca918de8d1d9e95da90e14e080af1a0bee51"
+    },
+    {
+      "src": "experiments/ablation_v9/audits/p1_clean_20261130/p1_clean_official_stable_20261130_1610_eval_real700.log",
+      "dst": "experiments/ablation_v9/audits/p1_clean_20261130/p1_clean_official_stable_20261130_1610_eval_real700.log.gz",
+      "orig_bytes": 15388826,
+      "gz_bytes": 952029,
+      "sha256": "95d2b0368b87d2de849cd65f1975aee2c7b162596e63d0292fc2243d5e226d13"
+    },
+    {
+      "src": "experiments/ablation_v9/audits/p1_clean_20261130/p1_clean_official_stable_20261130_1610_eval_real700_recon_cls.log",
+      "dst": "experiments/ablation_v9/audits/p1_clean_20261130/p1_clean_official_stable_20261130_1610_eval_real700_recon_cls.log.gz",
+      "orig_bytes": 14828395,
+      "gz_bytes": 930586,
+      "sha256": "e27bed6400b4c06e8e6d657447a963fe339ee9a6ce2b6e265c982341c4fb4911"
+    },
+    {
+      "src": "experiments/ablation_v9/audits/p1_clean_20261130/p1_clean_official_stable_20261130_1610.stdout.log",
+      "dst": "experiments/ablation_v9/audits/p1_clean_20261130/p1_clean_official_stable_20261130_1610.stdout.log.gz",
+      "orig_bytes": 1926026,
+      "gz_bytes": 251781,
+      "sha256": "a435ccb96ad4ee30c4f6c349a058fd20bdd2f05baf25b60e8d095af34f681bd8"
+    },
+    {
+      "src": "experiments/ablation_v9/audits/p2_frozen_classifier_20261125/p1_fullinput_head_20261125_r2_real700.log",
+      "dst": "experiments/ablation_v9/audits/p2_frozen_classifier_20261125/p1_fullinput_head_20261125_r2_real700.log.gz",
+      "orig_bytes": 14603075,
+      "gz_bytes": 912367,
+      "sha256": "4e4f713777accd91e5f731c53ca6b46c29bb46fc1d6d294d20bc4d475d7bcf77"
+    }
+  ],
+  "deleted_caches": [
+    {
+      "path": "experiments/ablation_v9/audits/spike_20261111/sources_cleanup_20261114/experiments/ablation_v9/src/__pycache__",
+      "bytes": 12315
+    },
+    {
+      "path": "experiments/ablation_v9/audits/eval_20261112/sources/__pycache__",
+      "bytes": 50459
+    },
+    {
+      "path": "experiments/ablation_v9/audits/patch_20261110/sources/__pycache__",
+      "bytes": 2920
+    },
+    {
+      "path": "experiments/ablation_v9/audits/p2_frozen_classifier_20261125/__pycache__",
+      "bytes": 3721
+    },
+    {
+      "path": "experiments/ablation_v9/audits/frozen_classifier_20261121/__pycache__",
+      "bytes": 10418
+    },
+    {
+      "path": "experiments/ablation_v9/audits/layer2_norm_probe_20261202/__pycache__",
+      "bytes": 9908
+    },
+    {
+      "path": "experiments/ablation_v9/tests/__pycache__",
+      "bytes": 209772
+    },
+    {
+      "path": "experiments/ablation_v9/src/__pycache__",
+      "bytes": 129571
+    },
+    {
+      "path": "time_rcd/_core/__pycache__",
+      "bytes": 12138
+    },
+    {
+      "path": "experiments/ablation_v9/__pycache__",
+      "bytes": 14131
+    },
+    {
+      "path": "evaluation/affiliation/__pycache__",
+      "bytes": 31209
+    },
+    {
+      "path": "time_rcd/__pycache__",
+      "bytes": 7295
+    },
+    {
+      "path": "utils/__pycache__",
+      "bytes": 11279
+    },
+    {
+      "path": "evaluation/__pycache__",
+      "bytes": 58562
+    },
+    {
+      "path": ".pytest_cache",
+      "bytes": 16340
+    }
+  ],
+  "bytes_freed": 4786938548
+}

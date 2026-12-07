@@ -141,6 +141,7 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         config["data"]["path"],
         float(config["split"]["train_ratio"]),
         int(config["split"]["seed"]),
+        max_samples=config["split"].get("max_samples"),
     )
     data_seconds = time.time() - data_start
     train_loader, batch_sampler_kind, batch_sampler = _build_train_loader(config, train_indices)
@@ -437,6 +438,7 @@ def benchmark(model, config: dict, run_dir: Path, max_batches: int, warmup: int 
         config["data"]["path"],
         float(config["split"]["train_ratio"]),
         int(config["split"]["seed"]),
+        max_samples=config["split"].get("max_samples"),
     )
     data_seconds = time.time() - data_start
     train_loader, kind, batch_sampler = _build_train_loader(config, train_indices)

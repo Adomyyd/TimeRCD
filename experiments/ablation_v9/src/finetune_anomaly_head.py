@@ -43,7 +43,7 @@ def epoch_run(model, data, batches, micro, width, optimizer=None):
             y = pad_sequence(ys, batch_first=True, padding_value=-1).cuda()
             valid = y >= 0
             with torch.no_grad():
-                hidden = model.encoder(x, valid)
+                hidden = model.encode(x, valid) if hasattr(model, "encode") else model.encoder(x, valid)
             with torch.set_grad_enabled(optimizer is not None):
                 logits = head(hidden).mean(dim=-2)
                 loss = cross_entropy(logits[valid], y[valid], reduction='sum')
@@ -85,7 +85,7 @@ def run(model, cfg, run_dir, plan):
     path = cfg['data']['path']
     print('zero-step passed; loading training data', flush=True)
     data = load_data(path)
-    train, val = load_indices(path, cfg['split']['train_ratio'], cfg['split']['seed'])
+    train, val = load_indices(path, cfg['split']['train_ratio'], cfg['split']['seed'], max_samples=cfg['split'].get('max_samples'))
     def sampler(ids):
         return LengthBucketBatchSampler(ids, [len(data[i]['labels']) for i in ids], plan['batch_windows'], cfg['runtime']['seed'])
     batches, validation = sampler(train), sampler(val)

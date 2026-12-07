@@ -2,8 +2,38 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 from torch.utils.checkpoint import checkpoint
-from time_rcd._core.ts_encoder_bi_bias import TimeSeriesEncoder
+from time_rcd._core.ts_encoder_bi_bias import RMSNorm, TimeSeriesEncoder
 from .losses import NORMAL_REFERENCE_VARIANTS
+
+FINAL_NORM_MODES = {"none", "rms_post_proj", "log_rms_post_proj"}
+
+
+class LogRMSNorm(nn.Module):
+    """Sublinear radial-preserving RMSNorm: scale * (x / rms(x)) * log(1 + rms(x)).
+
+    Compresses extreme OOD activation blow-up logarithmically while preserving
+    monotonic radial magnitude ordering for point spikes and breaking scale
+    invariance on upstream residual layers.
+    """
+
+    def __init__(self, dim: int, eps: float = 1e-8):
+        super().__init__()
+        self.eps = float(eps)
+        self.scale = nn.Parameter(torch.ones(dim))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        orig_dtype = x.dtype
+        x_f = x.float()
+        rms = torch.sqrt(x_f.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        out = (x_f / rms) * torch.log1p(rms) * self.scale.float()
+        return out.to(orig_dtype)
+
+
+def final_norm_mode(config: dict) -> str:
+    mode = str(config["model"].get("final_norm", "none"))
+    if mode not in FINAL_NORM_MODES:
+        raise ValueError(f"model.final_norm must be one of {sorted(FINAL_NORM_MODES)}, got {mode!r}")
+    return mode
 
 
 class AblationPretrainModel(nn.Module):
@@ -38,6 +68,14 @@ class AblationPretrainModel(nn.Module):
             nn.Linear(d_proj // 2, 2),
         )
         self._init_heads()
+        self.final_norm: nn.Module | None = None
+        norm_mode = final_norm_mode(config)
+        if norm_mode == "rms_post_proj":
+            with torch.random.fork_rng(devices=[]):
+                self.final_norm = RMSNorm(d_proj)
+        elif norm_mode == "log_rms_post_proj":
+            with torch.random.fork_rng(devices=[]):
+                self.final_norm = LogRMSNorm(d_proj)
         self.normal_reference_head = None
         if config["experiment_id"] in NORMAL_REFERENCE_VARIANTS:
             # Preserve P0's shared parameter initialization and CPU RNG position.
@@ -61,8 +99,14 @@ class AblationPretrainModel(nn.Module):
                     nn.init.xavier_normal_(layer.weight)
                     nn.init.zeros_(layer.bias)
 
-    def forward(self, x: torch.Tensor, encoder_mask: torch.Tensor) -> dict[str, torch.Tensor]:
+    def encode(self, x: torch.Tensor, encoder_mask: torch.Tensor) -> torch.Tensor:
         h = self.encoder(x, encoder_mask)
+        if self.final_norm is not None:
+            h = self.final_norm(h)
+        return h
+
+    def forward(self, x: torch.Tensor, encoder_mask: torch.Tensor) -> dict[str, torch.Tensor]:
+        h = self.encode(x, encoder_mask)
         # Two full-length MLP heads otherwise retain twice the large activations.
         # Recompute P1 heads in backward, preserving their dropout RNG state.
         checkpoint_heads = self.normal_reference_head is not None and self.training and torch.is_grad_enabled()

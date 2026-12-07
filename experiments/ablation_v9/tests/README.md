@@ -17,6 +17,8 @@ python experiments/ablation_v9/tests/run_checks.py
 | test_benchmark_eval.py | 官方推理/指标、双域评测、进程隔离与 NaN |
 | test_diagnostics.py、test_diagnostic_detail.py | 观测不改变更新/RNG、分频采集与事件现场 |
 | test_resume.py | 完整状态恢复和权重保留策略 |
+| test_mmap_cache.py | `float32/int8` 旁路 `mmap` 缓存逐位等价、`_DATA_CACHE` 隔离与源 `.pkl` 变更自动失效 |
+| test_layer2_norm_and_subset.py | `model.final_norm`（`RMSNorm` / `LogRMSNorm`、`DetectionHead` 对齐与径向梯度）、`split.max_samples` 及 80k 三方配置审计 |
 
 `conftest.py` 设置导入路径；`run_checks.py` 仅启动此测试套件。
 

@@ -97,14 +97,18 @@ def read_real_series(path: Path) -> tuple[np.ndarray, np.ndarray, int, np.ndarra
 
 
 class DetectionHead(nn.Module):
-    """Use only the trained encoder and anomaly head, as official zero_shot does."""
+    """Use only the trained encoder (plus optional final_norm) and anomaly head, as official zero_shot does."""
     def __init__(self, core: nn.Module):
         super().__init__()
         self.encoder = core.encoder
+        self.final_norm = getattr(core, "final_norm", None)
         self.anomaly_head = core.anomaly_head
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        return self.anomaly_head(self.encoder(x, mask)).mean(dim=-2)
+        h = self.encoder(x, mask)
+        if self.final_norm is not None:
+            h = self.final_norm(h)
+        return self.anomaly_head(h).mean(dim=-2)
 
 
 def detection_model(model: nn.Module) -> nn.Module:
@@ -231,7 +235,12 @@ def evaluate_benchmarks(model: nn.Module, config: dict, run_dir: Path, checkpoin
     held_out = []
     if not real_only:
         log(f"Preparing evaluation: {len(targets)} real series; loading synthetic pickle and reproducing held-out split")
-        _, held_out = load_indices(config["data"]["path"], float(config["split"]["train_ratio"]), int(config["split"]["seed"]))
+        _, held_out = load_indices(
+            config["data"]["path"],
+            float(config["split"]["train_ratio"]),
+            int(config["split"]["seed"]),
+            max_samples=config["split"].get("max_samples"),
+        )
         if not held_out:
             raise ValueError("Empty synthetic held-out split")
     elif max_synthetic is not None:

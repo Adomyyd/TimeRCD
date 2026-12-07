@@ -16,7 +16,7 @@
 | `probe-p2` | 冻结 P2 编码器，按 `step1_heads.json` 训练三组探针头并与 P0/P1 归档探针配对比较 |
 | `finetune-head` | 冻结 P1 编码器，在合成未遮挡窗口上微调原 `anomaly_head` 并输出检查点 |
 
-run 自带 `config.json`、命令、环境和状态，入口登记到 `registry/`。训练日志通常在完整数据加载后出现。正常参考损失在 P1、P1-clean 和 P2 的启动、batch、轮末和验证日志显示；P1-clean 轮末额外输出训练/验证过滤点数、裁剪批次占比与 `Validation Recon+Cls Loss`，并在 `metrics/train.json` 汇总。训练验证固定顺序及遮挡种子，保留区域误差、计数及复制基线。`valid_total` 按 batch 汇总，区域重构误差按点统计。
+run 自带 `config.json`、命令、环境和状态，入口登记到 `registry/`。若数据目录存在与源 `.pkl` 大小和 mtime 一致的旁路 `mmap` 缓存（`*.mmap_f32_i8`），`sample_lengths`、`load_indices` 与 `PairedTimeSeriesDataset` 会自动零拷贝挂载，将进程匿名内存降至 ~1 GiB 并缩短启动时间；队列启动前顺序预热 `*.npy` 页缓存可消除机械盘冷随机读延迟。可选 `split.max_samples` 沿用同一 `seed` 排列截断总样本用于快速对照；可选 `model.final_norm`（`"none"` / `"rms_post_proj"`）控制是否在 `h` 端附加 `RMSNorm(d_proj)`。训练日志通常在完整数据加载后出现。正常参考损失在 P1、P1-clean 和 P2 的启动、batch、轮末和验证日志显示；P1-clean 轮末额外输出训练/验证过滤点数、裁剪批次占比与 `Validation Recon+Cls Loss`，并在 `metrics/train.json` 汇总。训练验证固定顺序及遮挡种子，保留区域误差、计数及复制基线。`valid_total` 按 batch 汇总，区域重构误差按点统计。
 
 ## 优化、恢复和诊断
 

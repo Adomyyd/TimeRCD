@@ -39,7 +39,10 @@
 ## 3. 队列脚本与产物
 
 - `queue.sh`：从仓库根目录在项目环境中串行执行：
-  1. `p1_clean_official_stable_20261130_1034`：使用 `configs/p1_mask_x_normal_clean_official_stable.json` 双卡训练（保留 `best.pth`、`best_recon_cls.pth` 与最近 2 轮检查点）；
-  2. `p1_clean_official_stable_20261130_1034_eval_real700`：评测 `best.pth` 在 TSB-AD-U 全部 700 条真实序列上的官方指标；
-  3. 若 `best_recon_cls.pth` 对应轮次与 `best.pth` 不同，自动追加 `p1_clean_official_stable_20261130_1034_eval_real700_recon_cls`。
-- `queue.log` 与 `*.log`：队列起止状态及标准输出日志。评测完成后按 [RESULTS.md 追加规则](../../RESULTS.md#8-追加规则) 更新结果主表。
+  1. `p1_clean_official_stable_20261130_1610`：使用 `configs/p1_mask_x_normal_clean_official_stable.json` 双卡训练（保留 `best.pth`、`best_recon_cls.pth` 与最近 2 轮检查点）；
+  2. `p1_clean_official_stable_20261130_1610_eval_real700`：评测 `best.pth` 在 TSB-AD-U 全部 700 条真实序列上的官方指标；
+  3. 若 `best_recon_cls.pth` 对应轮次与 `best.pth` 不同，自动追加 `p1_clean_official_stable_20261130_1610_eval_real700_recon_cls`。
+- `queue.log` 与 `*.log.gz`：队列起止状态及标准输出日志（大日志已于 2026-12-07 经 SHA-256 校验 gzip 压缩，见 [CLEANUP_20261207.md](../../../_archive/CLEANUP_20261207.md)）。队列已于 2026-12-02 全部完成（`best.pth` ep21 与 `best_recon_cls.pth` ep19 两轮正式 `real700` 评测均已录入 [RESULTS.md](../../RESULTS.md)）：
+  - `best.pth`（ep21）：11 组等权主表（`probability`）`83.07 / 45.96 / 44.65 / 49.98`（全面超过稳定版 P0 与 P1），`Affiliation-F = 0` 饱和条数由 P1 的 19 归零回 6。
+  - `best_recon_cls.pth`（ep19）：11 组等权主表（`probability`）`81.13 / 44.23 / 42.41 / 46.90`，低于 ep21，确认 `valid_total` 选模更优。
+  - 评测后进一步定位的 31 条残差流激活爆炸序列（`norm_max > 50`）与 80k 三方归一化快速验证见 [layer2_norm_probe_20261202](../layer2_norm_probe_20261202/README.md)。

@@ -4,10 +4,9 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from .models import validate_parallel_config
+from .models import build_model, final_norm_mode, validate_parallel_config
 from .losses import NORMAL_REFERENCE_VARIANTS, reference_conflict_atol, reference_patch_size, validate_classification_padding
 from .data import file_manifest
-from .models import build_model
 
 
 VARIANTS = {"p0_mask_x"} | NORMAL_REFERENCE_VARIANTS
@@ -84,6 +83,11 @@ def validate_config(raw: dict[str, Any]) -> None:
         raise ValueError("Current v9 implementation only supports num_features=1")
     if int(raw["model"]["patch_size"]) <= 0:
         raise ValueError("model.patch_size must be positive")
+    final_norm_mode(raw)
+    max_samples = raw["split"].get("max_samples")
+    if max_samples is not None:
+        if isinstance(max_samples, bool) or not isinstance(max_samples, int) or max_samples < 2:
+            raise ValueError("split.max_samples must be null or an integer >= 2")
     import math
     normal_weight = float(raw["loss"].get("normal_reference_weight", 0))
     weights = [float(raw["loss"][key]) for key in ("reconstruction_weight", "classification_weight")] + [normal_weight]
@@ -154,9 +158,16 @@ def run_audit(config: ExperimentConfig) -> dict:
         raise ValueError("Manifest must declare num_features=1")
 
     actual_samples = int(declared.get("actual_samples", 0))
+    max_samples = config.raw["split"].get("max_samples")
+    if max_samples is not None:
+        if max_samples > actual_samples:
+            raise ValueError(f"split.max_samples ({max_samples}) exceeds dataset size ({actual_samples})")
+        effective_samples = int(max_samples)
+    else:
+        effective_samples = actual_samples
     train_ratio = float(config.raw["split"]["train_ratio"])
-    train_samples = int(actual_samples * train_ratio)
-    test_samples = actual_samples - train_samples
+    train_samples = int(effective_samples * train_ratio)
+    test_samples = effective_samples - train_samples
     if train_samples <= 0 or test_samples <= 0:
         raise ValueError("train/test split must both be non-empty")
 
@@ -178,6 +189,8 @@ def run_audit(config: ExperimentConfig) -> dict:
             "normal_reference_target": "x0" if model.normal_reference_head is not None else None,
             "normal_reference_weight": float(config.raw["loss"].get("normal_reference_weight", 0)),
             "encoder_patch_size": model.encoder.patch_size,
+            "final_norm": final_norm_mode(config.raw),
+            "max_samples": max_samples,
             "mask_patch_size": int(config.raw["input"]["mask_patch_size"]),
             "mask_ratio": float(config.raw["input"]["mask_ratio"]),
             "batch_sampler": str(config.raw["optimization"].get("batch_sampler", "sequential")),
