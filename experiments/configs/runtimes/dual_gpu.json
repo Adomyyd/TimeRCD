@@ -1,0 +1,5 @@
+{
+  "parallel": "data_parallel",
+  "gpu_ids": [0, 1],
+  "devices": [0, 1]
+}

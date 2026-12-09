@@ -1,0 +1,8 @@
+{
+  "status": "completed",
+  "best_epoch": 31,
+  "best_validation_loss": 0.07948285787403583,
+  "selection_metric": "valid_total",
+  "batch_sampler": "length_bucket",
+  "classification_padding": "official"
+}

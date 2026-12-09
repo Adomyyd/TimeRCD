@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+import torch
+
+from timercd_lab.config import validate_config
+from timercd_lab.configuration import resolve_config
+from timercd_lab.data import apply_input_mask, sample_patch_mask
+from timercd_lab.losses import compute_losses, reference_conflict_atol
+from timercd_lab.models import build_model
+
+
+def test_only_p0_and_p1_clean_are_accepted():
+    config = resolve_config("p0").raw
+    for retired in ("p1_mask_x_normal", "p2_mask_x_normal_anomaly_patch", "p1_full_x"):
+        changed = copy.deepcopy(config)
+        changed["experiment_id"] = retired
+        with pytest.raises(ValueError, match="Unsupported"):
+            validate_config(changed)
+    for field in ("final_norm", "sublayer_norm", "anomaly_head_mode"):
+        changed = copy.deepcopy(config)
+        changed["model"][field] = "none"
+        with pytest.raises(ValueError, match="Retired"):
+            validate_config(changed)
+
+
+def test_p1_clean_conflict_tolerance_is_frozen():
+    config = resolve_config("p1_clean").raw
+    config["loss"]["normal_reference_conflict_atol"] = 1e-4
+    with pytest.raises(ValueError, match="frozen"):
+        validate_config(config)
+
+
+def test_patch_mask_and_input_mask_are_consistent():
+    valid = torch.ones(2, 33, dtype=torch.bool)
+    valid[1, 30:] = False
+    mask = sample_patch_mask(valid, 4, 0.5, torch.Generator().manual_seed(72))
+    x = torch.randn(2, 33, 1)
+    masked = apply_input_mask(x, mask)
+    assert mask.shape == valid.shape
+    assert not (mask & ~valid).any()
+    assert torch.equal(masked[~mask], x[~mask])
+    assert (masked[mask] == 0).all()
+
+
+def test_p1_clean_uses_fixed_denominator_and_filters_only_conflicts():
+    x = torch.tensor([[[1.0], [2.0], [3.0], [4.0]]])
+    x0 = torch.tensor([[[1.0], [9.0], [3.0], [4.0]]])
+    batch = {
+        "x": x, "x0": x0,
+        "y": torch.tensor([[0, 0, 1, -1]]),
+        "valid": torch.tensor([[True, True, True, False]]),
+    }
+    output = {
+        "reconstruction": torch.zeros_like(x, requires_grad=True),
+        "normal_reference": torch.zeros_like(x, requires_grad=True),
+        "logits": torch.zeros(1, 4, 2, requires_grad=True),
+    }
+    mask = torch.tensor([[True, True, True, True]])
+    config = {"experiment_id": "p1_mask_x_normal_clean"}
+    losses = compute_losses(
+        output, batch, "x", 1.0, 1.0, mask, "official",
+        normal_reference_weight=1.0, normal_reference_conflict_atol=reference_conflict_atol(config),
+    )
+    assert losses["normal_reference_denominator"] == 3
+    assert losses["normal_reference_filtered_count"] == 1
+    assert losses["normal_reference_count"] == 2
+    assert losses["normal_reference"].item() == pytest.approx(10.0 / 3)
+
+
+def test_shared_initialization_and_single_forward_are_preserved():
+    p0 = resolve_config("p0").raw
+    p0["model"].update(d_model=32, d_proj=16, patch_size=4, num_layers=1, num_heads=4)
+    clean = copy.deepcopy(p0)
+    clean["experiment_id"] = "p1_mask_x_normal_clean"
+    clean["loss"]["normal_reference_weight"] = 1.0
+    torch.manual_seed(72)
+    base = build_model(p0).eval()
+    rng = torch.get_rng_state()
+    torch.manual_seed(72)
+    model = build_model(clean).eval()
+    assert torch.equal(rng, torch.get_rng_state())
+    for key, value in base.state_dict().items():
+        assert torch.equal(value, model.state_dict()[key]), key
+    x = torch.randn(2, 32, 1)
+    visible = torch.ones(2, 32, dtype=torch.bool)
+    assert torch.equal(base(x, visible)["logits"], model(x, visible)["logits"])
+
+
+@pytest.mark.parametrize("method", ["p0", "p1_clean"])
+def test_fixed_batch_matches_frozen_legacy_golden(method):
+    golden_path = Path(__file__).parent / "golden" / f"{method}.pt"
+    record = torch.load(golden_path, map_location="cpu", weights_only=False)
+    config = copy.deepcopy(record["config"])
+    validate_config(config)
+    torch.manual_seed(123)
+    model = build_model(config).train()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-5)
+    from timercd_lab.train import make_batch_inputs
+    x_input, visible, mask = make_batch_inputs(record["batch"], config, torch.Generator().manual_seed(789))
+    assert torch.equal(x_input, record["x_input"])
+    assert torch.equal(visible, record["visible"])
+    assert torch.equal(mask, record["mask"])
+    output = model(x_input, visible)
+    losses = compute_losses(
+        output, record["batch"], "x", 1.0, 1.0, mask, "official",
+        normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
+        normal_reference_conflict_atol=reference_conflict_atol(config),
+    )
+    for key, value in record["output"].items():
+        assert torch.equal(output[key], value), key
+    for key, value in record["losses"].items():
+        if isinstance(value, torch.Tensor):
+            assert torch.equal(losses[key], value), key
+        else:
+            assert losses[key] == value, key
+    losses["total"].backward()
+    for name, value in record["grads"].items():
+        assert torch.equal(model.get_parameter(name).grad, value), name
+    optimizer.step()
+    for name, value in record["params_after_step"].items():
+        assert torch.equal(model.get_parameter(name), value), name
+
+
+def test_official_evaluation_protocol_loads():
+    from timercd_lab.benchmark_eval import DEFAULT_PROTOCOL, load_protocol
+    protocol = load_protocol(DEFAULT_PROTOCOL)
+    assert protocol["protocol_id"] == "official_uni_d458549"
+    assert protocol["eval_real_only"] is True
+    assert protocol["save_scores"] is False

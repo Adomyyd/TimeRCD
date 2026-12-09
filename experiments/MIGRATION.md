@@ -1,17 +1,39 @@
-# 跨机器实验迁移
+# v10 迁移说明
 
-命令从仓库根目录执行。使用目标机器已有的项目环境，推荐 Python 3.10 和与驱动兼容的 PyTorch/CUDA。面向读者的安装和命令见[实验 README](README.md)。
+重构基线为 `50839e220b7b439ea78a66fb96ab42f715ab8d72`。旧 `ablation_v9` 与 `original_400k` 入口已删除，不提供旧 CLI 兼容层。
 
-| 资产 | 仓库相对位置 |
+## 路径映射
+
+| 旧路径 | 新路径 |
 |---|---|
-| 共用 400k 数据及同名 manifest，约 39 GB | `experiments/original_400k/data/` |
-| 原流程 run、检查点及原日志 | `experiments/original_400k/runs/time_rcd_400k_20261108/` |
-| v9 运行快照、轮末检查点及日志 | `experiments/ablation_v9/runs/` |
-| 官方单变量、多变量权重 | `best_model/` |
-| 正式评测数据 | `datasets/TSB-AD-U/`，完整 700 条、11 组 |
+| `experiments/original_400k/data/` | `experiments/data/400k/` |
+| `experiments/ablation_v9/runs/` | `experiments/runs/` |
+| 稳定 P0 best | `experiments/checkpoints/legacy/p0_stable_20261117/best.pth` |
+| 稳定 P1-clean best | `experiments/checkpoints/legacy/p1_clean_stable_20261130/best.pth` |
+| 稳定 P1-clean recon+cls best | `experiments/checkpoints/legacy/p1_clean_stable_20261130/best_recon_cls.pth` |
+| `experiments/ablation_v9/audits/` 结果与说明 | `experiments/evidence/audits/` |
+| 旧 run 配置、状态与 metrics | `experiments/evidence/legacy_runs/` |
+| `experiments/_archive/` | `experiments/archive/` |
 
-数据、权重和运行产物需单独传输。使用真实目录并按 manifest 核对文件身份。原始配置快照和日志保留历史位置及环境信息。v9 源配置中的数据路径相对于仓库根目录，直接使用已有 JSON。若改变数据位置，对各组统一修改源配置中的 `data.path` 和 `data.manifest_path`；为既有权重做评测时先核对匹配配置和检查点的数据身份。
+400k pickle 的 SHA256 保持 `00a22b916b60a91f5561292142e7c02a3ebe9df5df528173df7c68217432b2a8`。数据移动不改变内容；manifest 内的旧 `data_path` 作为历史 provenance 保留，新配置使用 `experiments/data/400k/`。
 
-迁移代码时保留 [三处审计源码依赖](ablation_v9/audits/README.md)。先运行[回归检查及 smoke](ablation_v9/README.md#准备与检查)。双卡测试跳过时需另行验证目标机器的并行能力。更改设备或训练 batch 后，按同一条件重做配对。
+## 历史产物
 
-v9 可用 `--resume-from` 从含完整训练状态的轮末检查点恢复到新 run，按原配置、数据与并行条件恢复。历史缺 RNG 权重可评测，其训练轨迹无法精确续接。原流程恢复复用原 run，默认从 latest 继续，当前入口固定使用物理 GPU 0，旧续训缺完整 RNG 和早停状态。两条路线分别使用自己的入口和检查点。[v9 续训](ablation_v9/README.md#续训)、[原流程恢复](original_400k/README.md#恢复训练)
+- 保留稳定 P0 与 P1-clean 的 best 权重，以及 P1-clean `best_recon_cls.pth`。
+- 保留旧 run 的配置、状态、环境和 metrics。
+- 保留审计 README、结果 JSON、汇总 CSV、压缩日志和 probe4 脚本。
+- 删除旧 epoch、诊断快照、重复逐序列分数、旧训练路线代码、一次性队列和历史源码快照。
+- 所有复制项记录 SHA256；删除项记录路径与字节数。
+
+完整账本见 `archive/v10_migration_20261209.json`。
+
+## 历史源码
+
+旧实现可通过 Git 基线读取：
+
+```bash
+git show 50839e2:experiments/ablation_v9/src/train.py
+git show 50839e2:experiments/ablation_v9/run_experiment.py
+```
+
+新框架不依赖旧源码快照。`tests/golden/` 是在旧实现上生成的数值基准，用于持续约束重构行为。

@@ -1,0 +1,27 @@
+{
+  "created_utc": "2026-11-30T08:12:30.922394+00:00",
+  "python": "3.10.22 (main, Oct 29 2026, 20:33:25) [GCC 14.3.0]",
+  "platform": "Linux-6.2.0-39-generic-x86_64-with-glibc2.35",
+  "torch": "2.5.1+cu121",
+  "cuda_available": true,
+  "cuda_version": "12.1",
+  "gpu": "NVIDIA GeForce RTX 2080 Ti",
+  "requested_device": "cuda",
+  "parallel": "data_parallel",
+  "gpu_ids": [
+    0,
+    1
+  ],
+  "cuda_visible_devices": null,
+  "visible_gpus": [
+    {
+      "id": 0,
+      "name": "NVIDIA GeForce RTX 2080 Ti"
+    },
+    {
+      "id": 1,
+      "name": "NVIDIA GeForce RTX 2080 Ti"
+    }
+  ],
+  "git_revision": "c3ce1b228f95ccbe004f3f4c52e86a82052bad15"
+}

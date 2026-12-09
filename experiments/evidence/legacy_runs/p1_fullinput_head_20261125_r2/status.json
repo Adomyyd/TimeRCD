@@ -1,0 +1,7 @@
+{
+  "run_id": "p1_fullinput_head_20261125_r2",
+  "mode": "finetune-head",
+  "status": "completed",
+  "started_utc": "2026-11-24T16:28:21.801293+00:00",
+  "completed_utc": "2026-11-24T17:32:10.658550+00:00"
+}

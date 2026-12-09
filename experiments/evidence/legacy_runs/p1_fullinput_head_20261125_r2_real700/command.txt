@@ -1,0 +1,1 @@
+experiments/ablation_v9/run_experiment.py --mode eval --eval-real-only --parallel data_parallel --gpu-ids 0 1 --config experiments/ablation_v9/runs/p1_fullinput_head_20261125_r2/config.json --checkpoint experiments/ablation_v9/runs/p1_fullinput_head_20261125_r2/checkpoints/best.pth --run-id p1_fullinput_head_20261125_r2_real700

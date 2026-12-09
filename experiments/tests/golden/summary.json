@@ -1,0 +1,32 @@
+{
+  "p0": {
+    "losses": {
+      "total": 0.7371083498001099,
+      "reconstruction": -0.0,
+      "classification": 0.7371083498001099,
+      "normal_reference": 0.0
+    },
+    "counts": {
+      "normal_reference_count": 0,
+      "normal_reference_filtered_count": 0,
+      "normal_reference_denominator": 0,
+      "reconstruction_count": 0,
+      "classification_count": 256
+    }
+  },
+  "p1_clean": {
+    "losses": {
+      "total": 0.7371083498001099,
+      "reconstruction": -0.0,
+      "classification": 0.7371083498001099,
+      "normal_reference": 0.0
+    },
+    "counts": {
+      "normal_reference_count": 0,
+      "normal_reference_filtered_count": 0,
+      "normal_reference_denominator": 0,
+      "reconstruction_count": 0,
+      "classification_count": 256
+    }
+  }
+}

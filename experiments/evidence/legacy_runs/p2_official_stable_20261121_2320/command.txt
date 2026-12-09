@@ -1,0 +1,1 @@
+/diskA/YYD/TimeRCD/experiments/ablation_v9/run_experiment.py --config /diskA/YYD/TimeRCD/experiments/ablation_v9/configs/p2_mask_x_normal_anomaly_patch_official_stable.json --run-id p2_official_stable_20261121_2320 --parallel data_parallel --gpu-ids 0 1 --batch-size 32 --mode train --checkpoint-keep-last 2

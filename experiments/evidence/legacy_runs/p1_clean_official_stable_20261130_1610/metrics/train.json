@@ -1,0 +1,13 @@
+{
+  "status": "completed",
+  "best_epoch": 21,
+  "best_validation_loss": 0.11317751222848892,
+  "selection_metric": "valid_total",
+  "batch_sampler": "length_bucket",
+  "classification_padding": "official",
+  "best_recon_cls_epoch": 19,
+  "best_recon_cls_loss": 0.07784849226474763,
+  "normal_reference_conflict_atol": 1e-05,
+  "last_epoch_normal_reference_filtered_points": 27947369,
+  "last_epoch_normal_reference_denominator_points": 221699578
+}

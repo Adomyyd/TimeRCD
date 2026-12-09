@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "losses": {
+    "total": 1.7892978191375732,
+    "reconstruction": 1.0789122581481934,
+    "classification": 0.7103855013847351,
+    "reconstruction_count": 96,
+    "classification_count": 640
+  },
+  "mask_count": 96,
+  "classification_padding": "ignore",
+  "encoder_patch_size": 16,
+  "parallel": "data_parallel",
+  "gpu_ids": [
+    0,
+    1
+  ],
+  "primary_device": "cuda:0",
+  "global_batch_size": 32,
+  "mask_patch_size": 16,
+  "mask_ratio": 0.15
+}

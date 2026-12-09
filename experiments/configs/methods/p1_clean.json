@@ -1,0 +1,29 @@
+{
+  "method": "p1_clean",
+  "model": {
+    "d_model": 512,
+    "d_proj": 256,
+    "patch_size": 16,
+    "num_layers": 8,
+    "num_heads": 8,
+    "d_ff_dropout": 0.1,
+    "use_rope": true,
+    "num_features": 1,
+    "activation": "gelu",
+    "dropout": 0.1
+  },
+  "input": {
+    "input_mode": "masked_x",
+    "target": "x",
+    "mask_ratio": 0.15,
+    "mask_unit": "patch",
+    "mask_patch_size": 16
+  },
+  "loss": {
+    "reconstruction_weight": 1,
+    "classification_weight": 1,
+    "classification_padding": "official",
+    "normal_reference_weight": 1,
+    "normal_reference_conflict_atol": 1e-5
+  }
+}

@@ -1,30 +1,97 @@
-# 实验
+# Time-RCD 实验框架
 
-本目录提供两条独立实验路线，共用同一份400k单变量数据。
+当前框架只支持 **P0** 与 **P1-clean**。P0 学习遮挡观测的重构与异常分类；P1-clean 额外学习正常参考，并在正常参考损失中排除 `Y=0` 且 `|X-X0|>1e-5` 的冲突点，分母固定为全部有效遮挡点。
 
-| 路线 | 做什么 | 完整命令 |
-|---|---|---|
-| original_400k | 原TimeRCD流程的400k复现：生成数据、恢复训练、对比检测结果 | [使用说明](original_400k/README.md) |
-| ablation_v9 | P0/P1/P1-clean/P2消融、padding对照、多GPU训练、真实数据评测及可选合成留出评测 | [使用说明](ablation_v9/README.md) |
+P1、P2、Peri-LN、旧 padding 对照和原 400k 训练路线已退役。历史结论与最小证据见 [evidence/README.md](evidence/README.md)，旧源码由 Git 基线 `50839e2` 追溯。
 
-## 快速检查
+## 目录
 
-在仓库根目录激活项目环境，并先安装项目及检查依赖：
+| 路径 | 职责 |
+|---|---|
+| `timercd_lab/` | 唯一实验框架：配置、数据、模型、训练、评测、诊断、产物与 legacy 读取 |
+| `configs/methods/` | P0/P1-clean 方法定义 |
+| `configs/protocols/` | 数据划分与优化协议 |
+| `configs/runtimes/` | 单卡/双卡运行方式 |
+| `configs/evaluation/` | 官方 700 条真实序列评测协议 |
+| `tests/` | 单元、新旧数值对照、训练恢复与 legacy 加载测试 |
+| `data/400k/` | 共享 400k 数据、manifest 与 mmap 缓存，不提交 Git |
+| `checkpoints/legacy/` | 历史 P0/P1-clean best 权重，不提交 Git |
+| `runs/` | 新框架统一运行产物，不提交 Git |
+| `evidence/` | 最小科研证据，不参与执行 |
+| `archive/` | 历史归档包与迁移/清理账本 |
+
+## 环境检查
+
+命令从仓库根目录执行：
 
 ```bash
-python -m pip install . pytest -r experiments/ablation_v9/requirements-eval.txt
+python -m experiments.timercd_lab doctor
+python -m experiments.timercd_lab validate --method p0 --runtime dual_gpu
+python -m experiments.timercd_lab validate --method p1_clean --runtime dual_gpu
+python -m pytest experiments/tests -q
 ```
 
-以下命令查看入口并运行合成回归，不启动正式训练，也不需要400k数据：
+`doctor` 检查数据、manifest、CUDA 和可见 GPU，不启动训练。
+
+## 冒烟与短时基准
 
 ```bash
-python experiments/original_400k/run_experiment.py --help
-python experiments/ablation_v9/run_experiment.py --help
-python experiments/ablation_v9/tests/run_checks.py
+python -m experiments.timercd_lab smoke \
+  --method p0 --runtime single_gpu --run-id p0_smoke_001
+
+python -m experiments.timercd_lab bench \
+  --method p0 --runtime dual_gpu --batches 30 --run-id p0_bench_001
 ```
 
-## 运行前准备
+每个 run 保存解析后的配置、命令、环境、状态、数据清单和指标。已有 run 目录拒绝覆盖。
 
-将已有数据和同名manifest放在`experiments/original_400k/data/`。v9直接使用其`configs/`中的配置；原流程续训还需要原run的检查点。数据、权重和检查点不随Git仓库分发。v9完整评测还需准备`datasets/TSB-AD-U/`；稳定版对照使用 `--eval-real-only` 评测 11 组共 700 条真实序列。多变量`datasets/TSB-AD-M/`仅上游`main.py`使用，不参与本路线评测。双卡命令见 [v9 使用说明](ablation_v9/README.md#评测已有模型)。
+## 正式训练
 
-日志和模型分别保存到两条路线各自的`runs/`目录。`_archive/`保存维护历史，按时间打包为 tar.gz，不参与实验执行；结构与恢复方式见[归档说明](_archive/README.md)。
+```bash
+python -m experiments.timercd_lab train \
+  --method p0 --protocol stable_400k --runtime dual_gpu \
+  --run-id p0_stable_001 --checkpoint-keep-last 2 \
+  --diagnostics --diagnostic-detailed --diagnostic-start-epoch 0 \
+  --diagnostic-detail-interval 100 --diagnostic-snapshot-interval 250 \
+  --diagnostic-max-events 12
+
+python -m experiments.timercd_lab train \
+  --method p1_clean --protocol stable_400k --runtime dual_gpu \
+  --run-id p1_clean_stable_001 --checkpoint-keep-last 2
+```
+
+物理 GPU 通过 `CUDA_VISIBLE_DEVICES` 选择，`--runtime dual_gpu` 使用可见卡中的前两张。稳定协议保持总 batch 32、长度分桶、seed72、FP32、AdamW、梯度裁剪 5、warmup-cosine 和早停设置。
+
+## 评测
+
+评测新框架训练结果：
+
+```bash
+python -m experiments.timercd_lab evaluate \
+  --run p0_stable_001 --protocol official_real700 --runtime dual_gpu \
+  --run-id p0_stable_001_eval_real700
+```
+
+读取历史权重：
+
+```bash
+python -m experiments.timercd_lab evaluate \
+  --legacy-checkpoint experiments/checkpoints/legacy/p0_stable_20261117/best.pth \
+  --method p0 --protocol official_real700 --runtime dual_gpu \
+  --run-id p0_legacy_20261117_eval_real700
+```
+
+官方评测固定 700 条 `TSB-AD-U`、5000 点窗口和既有指标协议。默认不保存逐序列分数缓存，只保留指标与汇总表。
+
+## 运行记录
+
+```bash
+python -m experiments.timercd_lab runs list
+python -m experiments.timercd_lab runs inspect p0_stable_001
+```
+
+状态以 `runs/<run-id>/status.json` 为准；`runs/registry.jsonl` 只记录新框架的追加事件。
+
+## 配置与数值约束
+
+方法、协议和运行时配置分层合成，来源见 `configs/`。P0/P1-clean 的数学定义、P1-clean 冲突过滤与固定分母、官方评测协议均冻结。`tests/golden/` 保存旧实现生成的固定 batch 输出、损失、梯度和单步更新基准；修改核心实现后必须通过数值对照。

@@ -1,0 +1,1 @@
+experiments/ablation_v9/run_experiment.py --mode finetune-head --head-plan experiments/ablation_v9/configs/step1_heads.json --config experiments/ablation_v9/runs/p1_official_stable_20261117_130401/config.json --checkpoint experiments/ablation_v9/runs/p1_official_stable_20261117_130401/checkpoints/best.pth --parallel none --run-id p1_fullinput_head_20261125

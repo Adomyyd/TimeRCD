@@ -10,13 +10,9 @@ python -m pip install -r dataset_gen/requirements.txt
 
 ## 生成实验使用的400k数据
 
-使用统一实验入口；目标已存在时拒绝覆盖，输出约39GB，不需要为已有实验重新生成：
+原 400k 生成入口已退役。已有实验直接使用 `experiments/data/400k/` 中的数据和 manifest，不要重新生成。
 
-```bash
-python experiments/original_400k/run_experiment.py --mode generate
-```
-
-数据和manifest写到`experiments/original_400k/data/`。具体用法见[原流程实验](../experiments/original_400k/README.md)。
+新数据生成请直接调用 `dataset_gen/src/generate_dataset.py` 的 Python API，并自行管理输出路径；当前实验框架不会自动生成数据。
 
 ## 在Python中生成小数据
 
@@ -42,7 +38,7 @@ dataset = generate_dataset(
     use_attribute_set=True,
     num_workers=1,
 )
-output = repo / "experiments" / "original_400k" / "data" / "example_10.pkl"
+output = repo / "experiments" / "data" / "400k" / "example_10.pkl"
 output.parent.mkdir(parents=True, exist_ok=True)
 with output.open("xb") as stream:
     pickle.dump(dataset, stream)

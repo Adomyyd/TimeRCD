@@ -1,0 +1,1 @@
+experiments/ablation_v9/run_experiment.py --mode probe-p2 --head-plan experiments/ablation_v9/configs/step1_heads.json --config experiments/ablation_v9/runs/p2_official_stable_20261121_2320/config.json --checkpoint experiments/ablation_v9/runs/p2_official_stable_20261121_2320/checkpoints/best.pth --parallel none --run-id p2_frozen_classifier_20261125

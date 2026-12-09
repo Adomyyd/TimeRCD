@@ -1,0 +1,1 @@
+experiments/ablation_v9/run_experiment.py --config experiments/ablation_v9/configs/p0_mask_x_padding_official.json --run-id p0_official_dp_20261111_003608 --parallel data_parallel --gpu-ids 0 1 --mode train

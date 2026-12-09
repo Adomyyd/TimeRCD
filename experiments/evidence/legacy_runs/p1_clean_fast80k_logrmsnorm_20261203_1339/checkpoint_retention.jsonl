@@ -1,0 +1,21 @@
+{"removed": "epoch_0000.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0001.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0002.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0003.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0004.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0005.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0006.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0007.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0008.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0009.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0010.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0011.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0012.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0013.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0014.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0015.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0016.pth", "bytes": 460614678, "keep_last": 2}
+{"removed": "epoch_0017.pth", "bytes": 460614678, "keep_last": 2}
+{"event": "manual_cleanup_20261207", "timestamp_utc": "2026-12-07T02:37:06.717816+00:00", "deleted": "best_recon_cls.pth", "bytes_freed": 460616582, "reason": "exact_duplicate_of_best_ep17_cleanup_20261207"}
+{"event": "manual_cleanup_20261207", "timestamp_utc": "2026-12-07T02:37:06.717816+00:00", "deleted": "epoch_0018.pth", "bytes_freed": 460614678, "reason": "intermediate_epoch_diagnostic_80k_cleanup_20261207"}
+{"event": "manual_cleanup_20261207", "timestamp_utc": "2026-12-07T02:37:06.717816+00:00", "deleted": "epoch_0019.pth", "bytes_freed": 460614678, "reason": "unprobed_final_epoch_diagnostic_80k_cleanup_20261207"}

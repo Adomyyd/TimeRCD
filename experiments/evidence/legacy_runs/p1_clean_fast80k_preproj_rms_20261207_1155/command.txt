@@ -1,0 +1,1 @@
+experiments/ablation_v9/run_experiment.py --config experiments/ablation_v9/audits/layer2_norm_probe_20261202/p1_clean_fast80k_preproj_rms.json --run-id p1_clean_fast80k_preproj_rms_20261207_1155 --mode train --parallel data_parallel --gpu-ids 0 1 --checkpoint-keep-last 2

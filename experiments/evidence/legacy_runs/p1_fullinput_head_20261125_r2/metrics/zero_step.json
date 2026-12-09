@@ -1,0 +1,14 @@
+[
+  {
+    "series": "001_NAB_id_1_Facility_tr_1007_1st_2014.csv",
+    "max_probability_difference": 0.0
+  },
+  {
+    "series": "002_NAB_id_2_WebService_tr_1500_1st_4106.csv",
+    "max_probability_difference": 0.0
+  },
+  {
+    "series": "003_NAB_id_3_WebService_tr_1362_1st_1462.csv",
+    "max_probability_difference": 6.765127182006836e-06
+  }
+]
