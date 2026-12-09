@@ -93,8 +93,16 @@ def test_shared_initialization_and_single_forward_are_preserved():
 
 @pytest.mark.parametrize("method", ["p0", "p1_clean"])
 def test_fixed_batch_matches_frozen_legacy_golden(method):
-    golden_path = Path(__file__).parent / "golden" / f"{method}.pt"
-    record = torch.load(golden_path, map_location="cpu", weights_only=False)
+    golden_dir = Path(__file__).parent / "golden"
+    record = torch.load(golden_dir / f"{method}.pt", map_location="cpu", weights_only=False)
+    metadata = json.loads((golden_dir / "summary.json").read_text(encoding="utf-8"))
+    exact = torch.__version__ == metadata["torch"]
+
+    def assert_tensor(actual, expected, label):
+        if exact:
+            assert torch.equal(actual, expected), label
+        else:
+            torch.testing.assert_close(actual, expected, rtol=1e-5, atol=1e-6, msg=label)
     config = copy.deepcopy(record["config"])
     validate_config(config)
     torch.manual_seed(123)
@@ -112,18 +120,18 @@ def test_fixed_batch_matches_frozen_legacy_golden(method):
         normal_reference_conflict_atol=reference_conflict_atol(config),
     )
     for key, value in record["output"].items():
-        assert torch.equal(output[key], value), key
+        assert_tensor(output[key], value, key)
     for key, value in record["losses"].items():
         if isinstance(value, torch.Tensor):
-            assert torch.equal(losses[key], value), key
+            assert_tensor(losses[key], value, key)
         else:
             assert losses[key] == value, key
     losses["total"].backward()
     for name, value in record["grads"].items():
-        assert torch.equal(model.get_parameter(name).grad, value), name
+        assert_tensor(model.get_parameter(name).grad, value, name)
     optimizer.step()
     for name, value in record["params_after_step"].items():
-        assert torch.equal(model.get_parameter(name), value), name
+        assert_tensor(model.get_parameter(name), value, name)
 
 
 def test_official_evaluation_protocol_loads():

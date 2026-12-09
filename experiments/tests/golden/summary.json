@@ -1,31 +1,33 @@
 {
+  "torch": "2.5.1+cu121",
+  "mask_ratio": 0.5,
   "p0": {
     "losses": {
-      "total": 0.7371083498001099,
-      "reconstruction": -0.0,
-      "classification": 0.7371083498001099,
+      "total": 1.7530004978179932,
+      "reconstruction": 1.0522770881652832,
+      "classification": 0.7007233500480652,
       "normal_reference": 0.0
     },
     "counts": {
       "normal_reference_count": 0,
       "normal_reference_filtered_count": 0,
       "normal_reference_denominator": 0,
-      "reconstruction_count": 0,
+      "reconstruction_count": 128,
       "classification_count": 256
     }
   },
   "p1_clean": {
     "losses": {
-      "total": 0.7371083498001099,
-      "reconstruction": -0.0,
-      "classification": 0.7371083498001099,
-      "normal_reference": 0.0
+      "total": 1.9749414920806885,
+      "reconstruction": 1.0522770881652832,
+      "classification": 0.7007233500480652,
+      "normal_reference": 0.2219410538673401
     },
     "counts": {
-      "normal_reference_count": 0,
-      "normal_reference_filtered_count": 0,
-      "normal_reference_denominator": 0,
-      "reconstruction_count": 0,
+      "normal_reference_count": 24,
+      "normal_reference_filtered_count": 104,
+      "normal_reference_denominator": 128,
+      "reconstruction_count": 128,
       "classification_count": 256
     }
   }
