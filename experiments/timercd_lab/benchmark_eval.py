@@ -12,7 +12,8 @@ from torch import nn
 from torch.utils.data import DataLoader
 from .data import load_data, load_indices, sha256
 from .models import unwrap_model
-from .metric_worker import OfficialMetricWorker
+from concurrent.futures import FIRST_COMPLETED, wait
+from .metric_worker import OfficialMetricWorker, resolve_metric_workers
 
 
 """Detection evaluation; training-time masked validation remains in evaluate.py."""
@@ -44,8 +45,13 @@ def load_protocol(path: str | Path = DEFAULT_PROTOCOL) -> dict:
     protocol = json.loads(Path(path).read_text(encoding="utf-8"))
     required = {"protocol_id", "real_data_dir", "window_size", "inference_batch_size", "metrics_mode",
                 "heavy_workers", "light_workers", "cpu_threads", "f1_t_n_splits", "f1_t_chunk_size", "seed", "save_scores", "eval_real_only"}
-    if set(protocol) != required:
-        raise ValueError(f"Evaluation protocol fields must be {sorted(required)}")
+    optional = {"metric_workers"}
+    missing = required - set(protocol)
+    extra = set(protocol) - (required | optional)
+    if missing or extra:
+        raise ValueError(f"Evaluation protocol fields must be {sorted(required)} (optional: {sorted(optional)})")
+    if "metric_workers" in protocol:
+        resolve_metric_workers(protocol)
     if protocol["protocol_id"] != "official_uni_d458549":
         raise ValueError("Unsupported evaluation protocol_id")
     for key in ("window_size", "inference_batch_size", "heavy_workers", "light_workers", "cpu_threads", "f1_t_chunk_size"):
@@ -143,6 +149,74 @@ def score_series(scorer: nn.Module, values: np.ndarray, protocol: dict) -> tuple
     return probability, margin
 
 
+def _official_metrics_fast_single_process(
+    scores: np.ndarray, labels: np.ndarray, sliding_window: int, protocol: dict
+) -> dict:
+    """Bit-for-bit equivalent to get_metrics_optimized without inner process/thread pools."""
+    from evaluation.basic_metrics import basic_metricor, generate_curve
+
+    grader = basic_metricor()
+    try:
+        auc_roc = grader.metric_ROC(labels, scores)
+    except Exception:
+        auc_roc = 0.0
+    try:
+        auc_pr = grader.metric_PR(labels, scores)
+    except Exception:
+        auc_pr = 0.0
+    try:
+        _, _, _, _, _, _, vus_roc, vus_pr = generate_curve(labels.astype(int), scores, sliding_window, "opt")
+    except Exception:
+        vus_roc, vus_pr = 0.0, 0.0
+    try:
+        std_results = grader._process_standard_f1_chunk((np.linspace(0.5, 1, 500), labels, scores))
+        best_std = max(std_results, key=lambda x: x["f1"])
+        std_f1, std_p, std_r = best_std["f1"], best_std["precision"], best_std["recall"]
+    except Exception:
+        std_f1, std_p, std_r = 0.0, 0.0, 0.0
+    try:
+        pa_results = grader._process_pointf1pa_chunk((np.arange(0.7, 0.99, 0.001), labels, scores))
+        best_pa = max(pa_results, key=lambda x: x["F1_PA"])
+        pa_f1, pa_p, pa_r = best_pa["F1_PA"], best_pa["P_PA"], best_pa["R_PA"]
+    except Exception:
+        pa_f1, pa_p, pa_r = 0.0, 0.0, 0.0
+    try:
+        aff_results = grader._compute_affiliation_chunk(np.linspace(0.8, 1, 300), scores, labels)
+        best_aff = max(aff_results, key=lambda x: x["f1"])
+        aff_f, aff_p, aff_r = best_aff["f1"], best_aff["precision"], best_aff["recall"]
+    except Exception:
+        aff_f, aff_p, aff_r = 0.0, 0.0, 0.0
+    try:
+        t_score = grader.metric_F1_T(
+            labels, scores, use_parallel=False, n_splits=int(protocol["f1_t_n_splits"])
+        )
+    except Exception:
+        t_score = {"F1_T": 0.0, "P_T": 0.0, "R_T": 0.0}
+    if isinstance(t_score, tuple):
+        try:
+            t_score = {"F1_T": t_score[0], "P_T": t_score[1], "R_T": t_score[2]}
+        except Exception:
+            t_score = {"F1_T": 0.0, "P_T": 0.0, "R_T": 0.0}
+    return {
+        "AUC-PR": auc_pr,
+        "AUC-ROC": auc_roc,
+        "VUS-PR": vus_pr,
+        "VUS-ROC": vus_roc,
+        "Standard-F1": std_f1,
+        "Standard-Precision": std_p,
+        "Standard-Recall": std_r,
+        "PA-F1": pa_f1,
+        "PA-Precision": pa_p,
+        "PA-Recall": pa_r,
+        "Affiliation-F": aff_f,
+        "Affiliation-P": aff_p,
+        "Affiliation-R": aff_r,
+        "F1_T": t_score.get("F1_T", 0.0),
+        "Precision_T": t_score.get("P_T", 0.0),
+        "Recall_T": t_score.get("R_T", 0.0),
+    }
+
+
 def official_metrics(scores: np.ndarray, labels: np.ndarray, sliding_window: int, protocol: dict) -> dict:
     from evaluation.metrics import get_metrics, get_metrics_optimized
 
@@ -154,11 +228,14 @@ def official_metrics(scores: np.ndarray, labels: np.ndarray, sliding_window: int
         raise ValueError("Metrics require binary labels and finite scores")
     pred = scores > (np.mean(scores) + 3 * np.std(scores))
     if protocol["metrics_mode"] == "fast":
-        result = get_metrics_optimized(
-            scores, labels, slidingWindow=sliding_window, pred=pred,
-            heavy_workers=protocol["heavy_workers"], light_workers=protocol["light_workers"],
-            f1_t_n_splits=protocol["f1_t_n_splits"], f1_t_chunk_size=protocol["f1_t_chunk_size"],
-        )
+        if resolve_metric_workers(protocol) > 1 or protocol.get("single_process_metrics", False):
+            result = _official_metrics_fast_single_process(scores, labels, sliding_window, protocol)
+        else:
+            result = get_metrics_optimized(
+                scores, labels, slidingWindow=sliding_window, pred=pred,
+                heavy_workers=protocol["heavy_workers"], light_workers=protocol["light_workers"],
+                f1_t_n_splits=protocol["f1_t_n_splits"], f1_t_chunk_size=protocol["f1_t_chunk_size"],
+            )
     else:
         result = get_metrics(scores, labels, slidingWindow=sliding_window, pred=pred)
     # The pinned official main.py writes returned values directly to its result
@@ -259,10 +336,15 @@ def evaluate_benchmarks(model: nn.Module, config: dict, run_dir: Path, checkpoin
         "window_size": 5000, "inference_batch_size": 64, "metrics_mode": "fast",
         "f1_t_n_splits": 800, "f1_t_chunk_size": 25, "seed": 2024,
     }.items())
+    num_metric_workers = resolve_metric_workers(protocol)
     manifest = {
         "protocol": protocol, "upstream_commit": UPSTREAM_COMMIT, "real_only": real_only,
-        "metric_execution": {"backend": "persistent_spawn_cpu_worker", "workers": 1,
-                             "reason": "avoid forking the inference process and full synthetic cache"},
+        "metric_execution": {
+            "backend": "persistent_spawn_cpu_worker_pool" if num_metric_workers > 1 else "persistent_spawn_cpu_worker",
+            "workers": num_metric_workers,
+            "inner_parallelism": "disabled_single_process" if num_metric_workers > 1 else "nested_official_pools",
+            "reason": "outer cross-series CPU worker pool avoids nested pool contention and forking the inference process",
+        },
         "official_default_parameters": official_defaults,
         "checkpoint": str(checkpoint), "checkpoint_sha256": sha256(checkpoint), "checkpoint_epoch": checkpoint_epoch,
         "source_sha256": {p: sha256(repo / p) for p in source_paths},
@@ -295,32 +377,19 @@ def evaluate_benchmarks(model: nn.Module, config: dict, run_dir: Path, checkpoin
         writer.writeheader()
         csv_handle.flush()
 
-        def evaluate_one(domain, group, series_id, values, labels, full_values, boundary):
-            log(f"{domain} {series_id}: inference, points={len(labels)}")
+        def prepare_one(domain, group, series_id, values, labels, full_values, boundary):
             inference_started = perf_counter()
             probability, margin = score_series(scorer, values, protocol)
-            log(f"{domain} {series_id}: inference completed in {perf_counter() - inference_started:.3f}s")
+            inference_seconds = perf_counter() - inference_started
             preparation_started = perf_counter()
             sliding_window = int(find_length_rank(full_values, rank=1))
             if protocol["save_scores"]:
                 np.savez_compressed(score_dir / f"{domain}_{series_id}.npz", value=values,
                                     label=labels, anomaly_score=probability, logits=margin)
-            log(f"{domain} {series_id}: window selection and score saving completed in {perf_counter() - preparation_started:.3f}s")
-            for score_kind, scores in (("probability", probability), ("logit", margin)):
-                log(f"{domain} {series_id}: {score_kind} metrics, sliding_window={sliding_window}")
-                metric_started = perf_counter()
-                result = metric_worker.compute(scores, labels, sliding_window)
-                metric_seconds = perf_counter() - metric_started
-                row = dict(domain=domain, group=group, series_id=series_id, score_kind=score_kind,
-                           points=len(labels), anomaly_points=int(labels.sum()), sliding_window=sliding_window,
-                           train_index=boundary, **result)
-                writer.writerow(row)
-                csv_handle.flush()
-                rows.append(row)
-                log(f"{domain} {series_id} {score_kind}: AUC-PR={result['AUC-PR']:.6f} F1_T={result['F1_T']:.6f} elapsed={metric_seconds:.3f}s")
+            prep_seconds = perf_counter() - preparation_started
+            return probability, margin, sliding_window, inference_seconds, prep_seconds
 
-        try:
-            log(f"Evaluation start: synthetic={len(selected_indices)}/{all_synthetic_count}, real={len(targets)}/{all_real_count}, full={full}")
+        def iter_series():
             for index in selected_indices:
                 sample = raw[index]
                 values = np.asarray(sample["time_series"], dtype=float)
@@ -329,14 +398,131 @@ def evaluate_benchmarks(model: nn.Module, config: dict, run_dir: Path, checkpoin
                 labels = (np.asarray(sample["labels"]).reshape(-1) > 0).astype(int)
                 if len(values) != len(labels):
                     raise ValueError(f"Synthetic length mismatch at index {index}")
-                evaluate_one("synthetic", "synthetic", str(index), values, labels, values, 0)
+                yield "synthetic", "synthetic", str(index), values, labels, values, 0
             for group, path in targets:
                 values, labels, boundary, full_values = read_real_series(path)
-                evaluate_one("real", group, path.stem, values, labels, full_values, boundary)
+                yield "real", group, path.stem, values, labels, full_values, boundary
+
+        try:
+            log(f"Evaluation start: synthetic={len(selected_indices)}/{all_synthetic_count}, real={len(targets)}/{all_real_count}, full={full}, metric_workers={num_metric_workers}")
+            if num_metric_workers == 1:
+                for domain, group, series_id, values, labels, full_values, boundary in iter_series():
+                    log(f"{domain} {series_id}: inference, points={len(labels)}")
+                    probability, margin, sliding_window, inf_s, prep_s = prepare_one(
+                        domain, group, series_id, values, labels, full_values, boundary
+                    )
+                    log(f"{domain} {series_id}: inference completed in {inf_s:.3f}s")
+                    log(f"{domain} {series_id}: window selection and score saving completed in {prep_s:.3f}s")
+                    for score_kind, scores in (("probability", probability), ("logit", margin)):
+                        log(f"{domain} {series_id}: {score_kind} metrics, sliding_window={sliding_window}")
+                        metric_started = perf_counter()
+                        result = metric_worker.compute(scores, labels, sliding_window)
+                        metric_seconds = perf_counter() - metric_started
+                        row = dict(domain=domain, group=group, series_id=series_id, score_kind=score_kind,
+                                   points=len(labels), anomaly_points=int(labels.sum()), sliding_window=sliding_window,
+                                   train_index=boundary, **result)
+                        writer.writerow(row)
+                        csv_handle.flush()
+                        rows.append(row)
+                        log(f"{domain} {series_id} {score_kind}: AUC-PR={result['AUC-PR']:.6f} F1_T={result['F1_T']:.6f} elapsed={metric_seconds:.3f}s")
+            else:
+                stage1_started = perf_counter()
+                pending_jobs = []
+                order_index = 0
+                total_series = len(selected_indices) + len(targets)
+                for series_idx, (domain, group, series_id, values, labels, full_values, boundary) in enumerate(iter_series(), 1):
+                    probability, margin, sliding_window, _, _ = prepare_one(
+                        domain, group, series_id, values, labels, full_values, boundary
+                    )
+                    anomaly_points = int(labels.sum())
+                    points = len(labels)
+                    for score_kind, scores in (("probability", probability), ("logit", margin)):
+                        pending_jobs.append({
+                            "order_index": order_index,
+                            "domain": domain,
+                            "group": group,
+                            "series_id": series_id,
+                            "score_kind": score_kind,
+                            "points": points,
+                            "anomaly_points": anomaly_points,
+                            "sliding_window": sliding_window,
+                            "train_index": boundary,
+                            "scores": scores,
+                            "labels": labels,
+                        })
+                        order_index += 1
+                    if series_idx % 100 == 0 or series_idx == total_series:
+                        log(f"Stage 1 GPU inference progress: {series_idx}/{total_series} series ({perf_counter() - stage1_started:.1f}s)")
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+
+                # Longest-first scheduling (heaviest groups / longest series first) prevents tail stragglers.
+                pending_jobs.sort(key=lambda j: (0 if j["group"] == "Stock" else 1, -j["points"], j["order_index"]))
+                total_jobs = len(pending_jobs)
+                max_in_flight = max(num_metric_workers * 4, num_metric_workers)
+                stage2_started = perf_counter()
+                log(f"Stage 2 parallel CPU metrics start: jobs={total_jobs}, workers={num_metric_workers}, max_in_flight={max_in_flight}")
+
+                in_flight: dict[Any, tuple[dict, float]] = {}
+                next_idx = 0
+                ordered_rows: list[tuple[int, dict]] = []
+
+                def submit_available() -> None:
+                    nonlocal next_idx
+                    while next_idx < total_jobs and len(in_flight) < max_in_flight:
+                        job = pending_jobs[next_idx]
+                        next_idx += 1
+                        fut = metric_worker.submit(job["scores"], job["labels"], job["sliding_window"])
+                        # Release array refs from parent job dict once pickled into submit queue.
+                        meta = {k: v for k, v in job.items() if k not in ("scores", "labels")}
+                        pending_jobs[next_idx - 1] = None
+                        in_flight[fut] = (meta, perf_counter())
+
+                submit_available()
+                completed = 0
+                while in_flight:
+                    done_set, _ = wait(in_flight.keys(), return_when=FIRST_COMPLETED)
+                    for fut in done_set:
+                        meta, submitted_at = in_flight.pop(fut)
+                        result = fut.result()
+                        completed += 1
+                        row = dict(
+                            domain=meta["domain"],
+                            group=meta["group"],
+                            series_id=meta["series_id"],
+                            score_kind=meta["score_kind"],
+                            points=meta["points"],
+                            anomaly_points=meta["anomaly_points"],
+                            sliding_window=meta["sliding_window"],
+                            train_index=meta["train_index"],
+                            **result,
+                        )
+                        writer.writerow(row)
+                        csv_handle.flush()
+                        ordered_rows.append((meta["order_index"], row))
+                        rows.append(row)
+                        wall_elapsed = perf_counter() - stage2_started
+                        if completed % 50 == 0 or completed == total_jobs or meta["group"] == "Stock":
+                            log(
+                                f"[{completed}/{total_jobs}] {meta['domain']} {meta['series_id']} {meta['score_kind']}: "
+                                f"AUC-PR={result['AUC-PR']:.6f} F1_T={result['F1_T']:.6f} "
+                                f"job_wait={perf_counter() - submitted_at:.1f}s stage2_elapsed={wall_elapsed:.1f}s"
+                            )
+                    submit_available()
+
+                ordered_rows.sort(key=lambda item: item[0])
+                rows[:] = [row for _, row in ordered_rows]
+                log(f"Stage 2 parallel CPU metrics completed in {perf_counter() - stage2_started:.1f}s")
         except Exception as exc:
             write_json(metrics_dir / "eval_failure.json", {"error": repr(exc), "completed_score_rows": len(rows)})
             log(f"Evaluation failed: {exc!r}; completed per-series rows preserved")
             raise
+
+    if num_metric_workers > 1:
+        with (metrics_dir / "per_series.csv").open("w", encoding="utf-8", newline="") as csv_handle:
+            writer = csv.DictWriter(csv_handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
 
     result = {"status": "completed", "full_benchmark": full, "protocol_id": protocol["protocol_id"],
               "official_default_parameters": official_defaults,

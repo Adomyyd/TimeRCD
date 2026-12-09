@@ -140,3 +140,69 @@ def test_official_evaluation_protocol_loads():
     assert protocol["protocol_id"] == "official_uni_d458549"
     assert protocol["eval_real_only"] is True
     assert protocol["save_scores"] is False
+
+
+def test_metric_workers_resolution_and_validation():
+    from timercd_lab.metric_worker import resolve_metric_workers
+
+    assert resolve_metric_workers({}) == 1
+    assert resolve_metric_workers({"metric_workers": 4}) == 4
+    auto_w = resolve_metric_workers({"metric_workers": "auto"})
+    assert 1 <= auto_w <= 48
+    for bad in (0, -2, True, "invalid", 1.5):
+        with pytest.raises(ValueError, match="metric_workers"):
+            resolve_metric_workers({"metric_workers": bad})
+
+
+def test_single_process_fast_metrics_matches_nested_official_metrics():
+    import numpy as np
+    from timercd_lab.benchmark_eval import DEFAULT_PROTOCOL, METRIC_KEYS, load_protocol, official_metrics
+
+    rng = np.random.default_rng(123)
+    labels = np.zeros(400, dtype=int)
+    labels[80:95] = 1
+    labels[260:275] = 1
+    scores = rng.normal(0.0, 1.0, size=400) + 1.5 * labels
+
+    proto_nested = load_protocol(DEFAULT_PROTOCOL)
+    proto_nested["metric_workers"] = 1
+    proto_nested["heavy_workers"] = 2
+    proto_nested["light_workers"] = 2
+    proto_nested["f1_t_n_splits"] = 100
+
+    proto_single = dict(proto_nested)
+    proto_single["metric_workers"] = 2
+
+    nested = official_metrics(scores, labels, 10, proto_nested)
+    single = official_metrics(scores, labels, 10, proto_single)
+    for key in METRIC_KEYS:
+        if np.isnan(nested[key]):
+            assert np.isnan(single[key]), key
+        else:
+            assert single[key] == nested[key], f"Mismatch on {key}: {single[key]} != {nested[key]}"
+
+
+def test_parallel_metric_worker_pool_executes_multiple_jobs():
+    import numpy as np
+    from timercd_lab.benchmark_eval import DEFAULT_PROTOCOL, METRIC_KEYS, load_protocol
+    from timercd_lab.metric_worker import OfficialMetricWorker
+
+    rng = np.random.default_rng(7)
+    labels = np.zeros(200, dtype=int)
+    labels[50:60] = 1
+    s1 = rng.normal(size=200) + 2.0 * labels
+    s2 = rng.normal(size=200) + 1.0 * labels
+
+    proto = load_protocol(DEFAULT_PROTOCOL)
+    proto["metric_workers"] = 2
+    proto["f1_t_n_splits"] = 80
+    with OfficialMetricWorker(proto) as worker:
+        assert worker.info["workers"] == 2
+        assert worker.info["single_process_inner"] is True
+        assert worker.info["cuda_initialized"] is False
+        f1 = worker.submit(s1, labels, 8)
+        f2 = worker.submit(s2, labels, 8)
+        r1, r2 = f1.result(), f2.result()
+    assert set(r1) == set(METRIC_KEYS)
+    assert set(r2) == set(METRIC_KEYS)
+    assert r1["AUC-PR"] > 0.5

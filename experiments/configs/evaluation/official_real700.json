@@ -11,5 +11,6 @@
   "f1_t_chunk_size": 25,
   "seed": 2024,
   "save_scores": false,
-  "eval_real_only": true
+  "eval_real_only": true,
+  "metric_workers": "auto"
 }

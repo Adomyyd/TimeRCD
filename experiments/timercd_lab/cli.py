@@ -64,6 +64,7 @@ def parse_args() -> argparse.Namespace:
     evaluate.add_argument("--runtime", choices=["single_gpu", "dual_gpu"], default="single_gpu")
     evaluate.add_argument("--checkpoint")
     evaluate.add_argument("--protocol", default="official_real700")
+    evaluate.add_argument("--metric-workers", type=int)
     evaluate.add_argument("--run-id", required=True)
 
     runs = sub.add_parser("runs")
@@ -183,6 +184,10 @@ def _execute(args: argparse.Namespace) -> None:
 def _evaluate(args: argparse.Namespace) -> None:
     protocol_path = REPO_ROOT / "experiments" / "configs" / "evaluation" / f"{args.protocol}.json"
     protocol = load_protocol(protocol_path)
+    if args.metric_workers is not None:
+        if args.metric_workers <= 0:
+            raise ValueError("--metric-workers must be a positive integer")
+        protocol["metric_workers"] = args.metric_workers
     real_targets(protocol["real_data_dir"])
     if args.run:
         source_dir = run_path(args.run)
