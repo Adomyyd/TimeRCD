@@ -13,6 +13,7 @@
 | `p2_frozen_classifier_20261125/` | P2 冻结分类探针与 P1 未遮挡原头微调队列及日志，结果见 [实验记录](../../../实验记录.md#冻结编码器实验2026-11-25) |
 | `p1_clean_20261130/` | 400k 冲突点全量核查、真实 700 条场景分层复核与 P1-clean 正式训练评测队列（已完成），见 [说明](p1_clean_20261130/README.md) |
 | `layer2_norm_probe_20261202/` | 残差流激活爆炸诊断、31 条重灾区清单、700 条快速探针、80k 出口归一化五方证伪、400k 逐层 GEGLU 解剖与 `Peri-LN`（Arm 4A/4B）对照，见 [说明](layer2_norm_probe_20261202/README.md) |
+| `decision_probes_20261208/` | 官方单变量权重零爆炸与步数/谱范数审计、400k `P0` vs `P1-clean` 冻结骨干分类探针（含 UCR 官方 `Recall_T` 反转）与清洗后 `P1-clean` 显式残差读出探针，见 [说明](decision_probes_20261208/README.md) |
 
 ## 归档包
 
