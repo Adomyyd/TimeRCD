@@ -127,6 +127,27 @@ def _build_train_loader(config: dict, train_indices: list[int]):
     return loader, kind, None
 
 
+def build_optimizer(model, optimization: dict) -> torch.optim.AdamW:
+    lr = float(optimization["learning_rate"])
+    wd = float(optimization["weight_decay"])
+    if not bool(optimization.get("weight_decay_2d_only", False)):
+        return torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
+    decay_params = []
+    no_decay_params = []
+    for _, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        if param.ndim >= 2:
+            decay_params.append(param)
+        else:
+            no_decay_params.append(param)
+    groups = [
+        {"params": decay_params, "weight_decay": wd},
+        {"params": no_decay_params, "weight_decay": 0.0},
+    ]
+    return torch.optim.AdamW(groups, lr=lr)
+
+
 def _normal_reference_log(label: str, value: float, enabled: bool) -> str:
     return f"  {label}: {value:.4f}\n" if enabled else ""
 
@@ -144,12 +165,10 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
     )
     data_seconds = time.time() - data_start
     train_loader, batch_sampler_kind, batch_sampler = _build_train_loader(config, train_indices)
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=float(config["optimization"]["learning_rate"]),
-        weight_decay=float(config["optimization"]["weight_decay"]),
-    )
-    control = OptimizationControl(optimizer, config["optimization"], len(train_loader))
+    grad_accum_steps = int(config["optimization"].get("grad_accum_steps", 1))
+    updates_per_epoch = max(1, math.ceil(len(train_loader) / grad_accum_steps))
+    optimizer = build_optimizer(model, config["optimization"])
+    control = OptimizationControl(optimizer, config["optimization"], updates_per_epoch)
     checkpoint_dir = run_dir / "checkpoints"
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "train.log"
@@ -172,9 +191,14 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         f"input_mode={config['input']['input_mode']}\n"
         f"Sampler settings: batch_sampler={batch_sampler_kind}, "
         f"batch_size={int(config['optimization']['batch_size'])}, "
+        f"grad_accum_steps={grad_accum_steps}, "
+        f"effective_batch_size={int(config['optimization']['batch_size']) * grad_accum_steps}, "
         f"bucket_multiplier={int(config['optimization'].get('bucket_multiplier', 50))}\n"
+        f"Optimizer settings: weight_decay={float(config['optimization']['weight_decay'])}, "
+        f"weight_decay_2d_only={bool(config['optimization'].get('weight_decay_2d_only', False))}, "
+        f"param_groups={[(len(g['params']), g['weight_decay']) for g in optimizer.param_groups]}\n"
         f"Data ready: train_samples={len(train_indices)}, val_samples={len(test_indices)}, "
-        f"batches_per_epoch={len(train_loader)}, load_seconds={data_seconds:.1f}\n"
+        f"batches_per_epoch={len(train_loader)}, updates_per_epoch={updates_per_epoch}, load_seconds={data_seconds:.1f}\n"
         f"Optimization control: {config['optimization']}\n"
         f"Start: local={datetime.now().isoformat(timespec='seconds')}\n"
     )
@@ -239,9 +263,19 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
         epoch_filtered_points = 0
         epoch_reference_denominator = 0
         epoch_clipped_steps = 0
+        last_applied_control = None
+        window_loss_finite = True
+        total_batches = len(train_loader)
         for batch_index, batch in enumerate(train_loader):
-            control.begin_step(epoch * len(train_loader) + batch_index)
-            optimizer.zero_grad(set_to_none=True)
+            window_start = (batch_index // grad_accum_steps) * grad_accum_steps
+            window_size = min(grad_accum_steps, total_batches - window_start)
+            is_window_start = batch_index == window_start
+            is_window_end = batch_index == window_start + window_size - 1
+            step_in_epoch = batch_index // grad_accum_steps
+            if is_window_start:
+                control.begin_step(epoch * updates_per_epoch + step_in_epoch)
+                optimizer.zero_grad(set_to_none=True)
+                window_loss_finite = True
             generator = torch.Generator(device="cpu").manual_seed(
                 int(config["runtime"]["seed"]) + epoch * 1000003 + batch_index
             )
@@ -265,27 +299,35 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
                 mask.to(device),
                 classification_padding=config["loss"].get("classification_padding", "ignore"),
                 normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
-                        normal_reference_conflict_atol=reference_conflict_atol(config),
+                normal_reference_conflict_atol=reference_conflict_atol(config),
             )
-            losses["total"].backward()
-            optimization_record, raw_norms = control.inspect(unwrap_model(model), losses["total"])
-            # OPTIONAL DIAGNOSTICS: observe gradients and snapshot BEFORE the update.
-            if diagnostics is not None:
-                diagnostics.after_backward(model, optimizer, batch_index, batch, x_input,
-                                           encoder_mask, mask, output, losses, train_loader.dataset,
-                                           optimization_record=optimization_record, raw_norms=raw_norms)
-            # END OPTIONAL DIAGNOSTICS
-            applied_control = control.apply(unwrap_model(model), optimization_record)
-            if applied_control is not None:
-                if applied_control.get("clipped", False):
-                    epoch_clipped_steps += 1
-                with (run_dir / "optimization.jsonl").open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(dict(epoch=epoch, batch=batch_index, **applied_control)) + "\n")
-            optimizer.step()
-            # OPTIONAL DIAGNOSTICS: actual update, with no extra forward/backward.
-            if diagnostics is not None:
-                diagnostics.after_step(model, optimizer, batch_index, optimization_record=applied_control)
-            # END OPTIONAL DIAGNOSTICS
+            window_loss_finite = window_loss_finite and math.isfinite(float(losses["total"].detach()))
+            if window_size == 1:
+                losses["total"].backward()
+            else:
+                (losses["total"] / float(window_size)).backward()
+            if is_window_end:
+                optimization_record, raw_norms = control.inspect(unwrap_model(model), losses["total"])
+                if optimization_record is not None and not window_loss_finite:
+                    optimization_record["finite"] = False
+                # OPTIONAL DIAGNOSTICS: observe gradients and snapshot BEFORE the update.
+                if diagnostics is not None:
+                    diagnostics.after_backward(model, optimizer, batch_index, batch, x_input,
+                                               encoder_mask, mask, output, losses, train_loader.dataset,
+                                               optimization_record=optimization_record, raw_norms=raw_norms)
+                # END OPTIONAL DIAGNOSTICS
+                applied_control = control.apply(unwrap_model(model), optimization_record)
+                last_applied_control = applied_control
+                if applied_control is not None:
+                    if applied_control.get("clipped", False):
+                        epoch_clipped_steps += 1
+                    with (run_dir / "optimization.jsonl").open("a", encoding="utf-8") as handle:
+                        handle.write(json.dumps(dict(epoch=epoch, batch=batch_index, **applied_control)) + "\n")
+                optimizer.step()
+                # OPTIONAL DIAGNOSTICS: actual update, with no extra forward/backward.
+                if diagnostics is not None:
+                    diagnostics.after_step(model, optimizer, batch_index, optimization_record=applied_control)
+                # END OPTIONAL DIAGNOSTICS
 
             batch_total = float(losses["total"].detach().cpu())
             batch_reconstruction = float(losses["reconstruction"].detach().cpu())
@@ -312,7 +354,7 @@ def train_model(model, config: dict, run_dir: Path, *, resume_from: Path | None 
                     f"per_batch={window / max(1, seen):.4f}s "
                     f"samples_per_s={seen * len(batch['valid']) / max(1e-9, window):.1f}\n"
                     f"  Learning Rate: {optimizer.param_groups[0]['lr']:.9g}\n"
-                    f"  Gradient Control: {applied_control}\n"
+                    f"  Gradient Control: {last_applied_control}\n"
                     f"  Total Loss: {batch_total:.4f}\n"
                     f"  Recon Loss: {batch_reconstruction:.4f}\n"
                     f"{_normal_reference_log('Normal Reference Loss', batch_normal_reference, has_normal_reference)}"
@@ -440,12 +482,10 @@ def benchmark(model, config: dict, run_dir: Path, max_batches: int, warmup: int 
     )
     data_seconds = time.time() - data_start
     train_loader, kind, batch_sampler = _build_train_loader(config, train_indices)
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=float(config["optimization"]["learning_rate"]),
-        weight_decay=float(config["optimization"]["weight_decay"]),
-    )
-    control = OptimizationControl(optimizer, config["optimization"], len(train_loader))
+    grad_accum_steps = int(config["optimization"].get("grad_accum_steps", 1))
+    updates_per_epoch = max(1, math.ceil(len(train_loader) / grad_accum_steps))
+    optimizer = build_optimizer(model, config["optimization"])
+    control = OptimizationControl(optimizer, config["optimization"], updates_per_epoch)
     model.train()
     if batch_sampler is not None:
         batch_sampler.set_epoch(0)
@@ -459,8 +499,11 @@ def benchmark(model, config: dict, run_dir: Path, max_batches: int, warmup: int 
     for batch_index, batch in enumerate(train_loader):
         if batch_index >= limit:
             break
-        control.begin_step(batch_index)
-        optimizer.zero_grad(set_to_none=True)
+        window_start = (batch_index // grad_accum_steps) * grad_accum_steps
+        window_size = min(grad_accum_steps, min(limit, len(train_loader)) - window_start)
+        if batch_index == window_start:
+            control.begin_step(batch_index // grad_accum_steps)
+            optimizer.zero_grad(set_to_none=True)
         generator = torch.Generator(device="cpu").manual_seed(
             int(config["runtime"]["seed"]) + batch_index
         )
@@ -485,10 +528,14 @@ def benchmark(model, config: dict, run_dir: Path, max_batches: int, warmup: int 
             normal_reference_weight=float(config["loss"].get("normal_reference_weight", 0)),
                     normal_reference_conflict_atol=reference_conflict_atol(config),
         )
-        losses["total"].backward()
-        optimization_record, _ = control.inspect(unwrap_model(model), losses["total"])
-        control.apply(unwrap_model(model), optimization_record)
-        optimizer.step()
+        if window_size == 1:
+            losses["total"].backward()
+        else:
+            (losses["total"] / float(window_size)).backward()
+        if batch_index == window_start + window_size - 1:
+            optimization_record, _ = control.inspect(unwrap_model(model), losses["total"])
+            control.apply(unwrap_model(model), optimization_record)
+            optimizer.step()
         last_total = float(losses["total"].detach().cpu())
         if timing_start is not None:
             timed_batches += 1

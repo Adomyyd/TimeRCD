@@ -145,6 +145,15 @@ def _validate_diagnostics(raw: dict[str, Any]) -> None:
 
 
 def validate_optimization(options: dict) -> None:
+    weight_decay = float(options.get("weight_decay", 0.0))
+    if not math.isfinite(weight_decay) or weight_decay < 0:
+        raise ValueError("optimization.weight_decay must be finite and non-negative")
+    grad_accum_steps = options.get("grad_accum_steps", 1)
+    if isinstance(grad_accum_steps, bool) or not isinstance(grad_accum_steps, int) or grad_accum_steps < 1:
+        raise ValueError("optimization.grad_accum_steps must be an integer >= 1")
+    wd_2d_only = options.get("weight_decay_2d_only", False)
+    if not isinstance(wd_2d_only, bool):
+        raise ValueError("optimization.weight_decay_2d_only must be boolean")
     clip = options.get("gradient_clip_norm")
     if clip is not None and (not math.isfinite(float(clip)) or float(clip) <= 0):
         raise ValueError("gradient_clip_norm must be finite and positive")
@@ -203,6 +212,9 @@ def run_audit(config: ExperimentConfig) -> dict:
             "mask_ratio": float(config.raw["input"]["mask_ratio"]),
             "batch_sampler": str(config.raw["optimization"].get("batch_sampler", "sequential")),
             "batch_size": int(config.raw["optimization"]["batch_size"]),
+            "grad_accum_steps": int(config.raw["optimization"].get("grad_accum_steps", 1)),
+            "weight_decay": float(config.raw["optimization"]["weight_decay"]),
+            "weight_decay_2d_only": bool(config.raw["optimization"].get("weight_decay_2d_only", False)),
             "encoder_token_visible_if_any_point_visible": True,
             "classification_padding": config.raw["loss"].get("classification_padding", "official"),
             "classification_uses_valid_mask": False,
