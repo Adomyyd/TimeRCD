@@ -199,6 +199,8 @@
 
 历史 padding 对照的两个 P0 共同设置：总 batch32、length_bucket、bucket_multiplier50、DataParallel、模型 patch16、遮挡块16、遮挡比例0.15，各自按同一验证规则选择 best。两组训练配置差异限于分类 padding 策略，但实际早停轮数与 best epoch 不同；这是单个训练种子的初步对照，不能代替多种子结论。论文与当前训练数据、规模及实现流程并非严格相同，论文差距不能单独归因于 padding。
 
+最终判读（2026-11-14 复核）：official 与 ignore 的平台期 `valid_total` 均值分别为 `0.086404`（ep22–38，n=17）与 `0.086167`（ep22–32，n=11），差 `0.000238`，处于单轮噪声内；两臂 best 的 `0.001670` 差距可由 official 多抽样 6 次解释。权重级尖峰两臂均出现（official 2 次、ignore 1 次），在现有轮数下频率不可区分。因此，本对照支持的结论是“分类 padding 策略对最终模型质量无可分辨影响”，而不是表中单次 best 或单种子检测均值所显示的 official 优势。后续稳定主线统一采用 official padding 是为了协议一致，并非因为该对照证明 official 更优。
+
 稳定版 P0/P1/P2 共用同一协议（双卡 DataParallel、总 batch32、分桶50、seed72、split seed42、FP32、AdamW 5e-4 峰值、1 轮预热、50 轮余弦、裁剪 5、patience 7），差异只在损失项：P1 对全部有效遮挡点加正常参考监督，P2 只对含异常标签的编码器 patch 内的有效遮挡点施加该监督。三组均为单种子对照。
 
 本次评测共用 [eval_official.json](configs/eval_official.json)：官方实现版本 `d458549f6962029a5c5241c43a5baa1ec5eccbb2`，推理窗口5000、batch64、seed2024、fast 指标、F1-T 分位点800。真实数据沿用官方 dropna、文件名训练边界及测试后缀；逐序列计算，不拼接多条序列计算指标。部分 F1 指标沿用官方在测试标签上搜索阈值的口径，不能当作部署时固定阈值的性能。

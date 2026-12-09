@@ -1,0 +1,95 @@
+{
+  "series_with_masked_anomaly": 256,
+  "batch_size": 16,
+  "models": {
+    "P0": {
+      "n_series": 167,
+      "anomaly_normal_h_l2": 536.1516188604389,
+      "anomaly_normal_h_cosine": 0.4601954175270871,
+      "anomaly_point_margin_contrast": 9.275339503309684,
+      "window_margin_contrast": -1.053471018454272,
+      "median_h_l2": 592.13623046875,
+      "median_point_margin_contrast": 10.673325538635254
+    },
+    "P1": {
+      "n_series": 167,
+      "anomaly_normal_h_l2": 311.1133922017263,
+      "anomaly_normal_h_cosine": 0.5635836331792801,
+      "anomaly_point_margin_contrast": 8.547163360088529,
+      "window_margin_contrast": -0.3767208767508318,
+      "median_h_l2": 342.44189453125,
+      "median_point_margin_contrast": 10.01025390625
+    },
+    "P1-clean": {
+      "n_series": 167,
+      "anomaly_normal_h_l2": 338.38316002291833,
+      "anomaly_normal_h_cosine": 0.6135646803917999,
+      "anomaly_point_margin_contrast": 8.88211439674843,
+      "window_margin_contrast": -0.6752806909070044,
+      "median_h_l2": 366.163818359375,
+      "median_point_margin_contrast": 10.498244285583496
+    }
+  },
+  "paired_deltas": {
+    "P1-P0": {
+      "anomaly_normal_h_l2": {
+        "mean": -225.0382266587126,
+        "ci95": [
+          -249.59755118164475,
+          -200.10009390408408
+        ]
+      },
+      "anomaly_normal_h_cosine": {
+        "mean": 0.10338821565219296,
+        "ci95": [
+          0.08013859318059027,
+          0.12759791360784623
+        ]
+      },
+      "anomaly_point_margin_contrast": {
+        "mean": -0.7281761432211556,
+        "ci95": [
+          -1.0870015282741565,
+          -0.3497326354178314
+        ]
+      },
+      "window_margin_contrast": {
+        "mean": 0.6767501417034401,
+        "ci95": [
+          0.5478898620177173,
+          0.8117431971127401
+        ]
+      }
+    },
+    "P1-clean-P0": {
+      "anomaly_normal_h_l2": {
+        "mean": -197.76845883752057,
+        "ci95": [
+          -218.96883929975016,
+          -176.58574952815107
+        ]
+      },
+      "anomaly_normal_h_cosine": {
+        "mean": 0.15336926286471284,
+        "ci95": [
+          0.1281326987393044,
+          0.17848444079177198
+        ]
+      },
+      "anomaly_point_margin_contrast": {
+        "mean": -0.3932251065612553,
+        "ci95": [
+          -0.7256738575275787,
+          -0.07553788708623371
+        ]
+      },
+      "window_margin_contrast": {
+        "mean": 0.3781903275472675,
+        "ci95": [
+          0.25703339091318095,
+          0.4954101579631873
+        ]
+      }
+    }
+  }
+}

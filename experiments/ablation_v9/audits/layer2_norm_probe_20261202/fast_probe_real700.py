@@ -22,10 +22,10 @@ for p in (str(REPO_ROOT), str(ABLATION_ROOT)):
 
 from src.benchmark_eval import detection_model, load_protocol, read_real_series, real_targets, verify_checkpoint_config
 from src.config import load_config
-from src.models import build_model, final_norm_mode
+from src.models import anomaly_head_mode, build_model, final_norm_mode, sublayer_norm_mode
 
 
-def score_with_h_stats(scorer: torch.nn.Module, values: np.ndarray, protocol: dict, device: torch.device):
+def score_with_stats(scorer: torch.nn.Module, values: np.ndarray, protocol: dict, device: torch.device):
     from utils.dataset import TimeRCDDataset
 
     arr = np.asarray(values, dtype=float)
@@ -37,8 +37,9 @@ def score_with_h_stats(scorer: torch.nn.Module, values: np.ndarray, protocol: di
 
     h_max_abs = 0.0
     h_max_l2 = 0.0
+    z7_max_l2 = 0.0
 
-    def _hook(_mod, _inp, out):
+    def _h_hook(_mod, _inp, out):
         nonlocal h_max_abs, h_max_l2
         t = out.detach()
         a = float(t.abs().max().item())
@@ -48,8 +49,15 @@ def score_with_h_stats(scorer: torch.nn.Module, values: np.ndarray, protocol: di
         if l2 > h_max_l2:
             h_max_l2 = l2
 
+    def _z7_hook(_mod, _inp, out):
+        nonlocal z7_max_l2
+        l2 = float(out.detach().norm(dim=-1).max().item())
+        if l2 > z7_max_l2:
+            z7_max_l2 = l2
+
     hook_target = scorer.final_norm if getattr(scorer, "final_norm", None) is not None else scorer.encoder
-    handle = hook_target.register_forward_hook(_hook)
+    handle_h = hook_target.register_forward_hook(_h_hook)
+    handle_z7 = scorer.encoder.transformer_encoder.register_forward_hook(_z7_hook)
     margins = []
     try:
         with torch.no_grad():
@@ -57,9 +65,15 @@ def score_with_h_stats(scorer: torch.nn.Module, values: np.ndarray, protocol: di
                 logits = scorer(x.to(device), valid.to(device))
                 margins.append((logits[..., 1] - logits[..., 0]).cpu().numpy().reshape(-1))
     finally:
-        handle.remove()
+        handle_h.remove()
+        handle_z7.remove()
 
     margin = np.concatenate(margins)[: len(arr)]
+    return margin, h_max_abs, h_max_l2, z7_max_l2
+
+
+def score_with_h_stats(scorer: torch.nn.Module, values: np.ndarray, protocol: dict, device: torch.device):
+    margin, h_max_abs, h_max_l2, _z7 = score_with_stats(scorer, values, protocol, device)
     return margin, h_max_abs, h_max_l2
 
 
@@ -96,6 +110,10 @@ def summarize_subset(rows: list[dict]) -> dict:
         "p95_h_l2": float(np.percentile([r["h_max_l2"] for r in rows], 95)),
         "h_l2_gt1000": sum(r["h_max_l2"] > 1000.0 for r in rows),
         "h_l2_gt2000": sum(r["h_max_l2"] > 2000.0 for r in rows),
+        "max_z7_l2": max(r["z7_max_l2"] for r in rows),
+        "p95_z7_l2": float(np.percentile([r["z7_max_l2"] for r in rows], 95)),
+        "z7_l2_gt1000": sum(r["z7_max_l2"] > 1000.0 for r in rows),
+        "z7_l2_gt2000": sum(r["z7_max_l2"] > 2000.0 for r in rows),
     }
 
 
@@ -135,7 +153,7 @@ def main() -> None:
     rows = []
     for idx, (group, path) in enumerate(targets, 1):
         values, labels, _boundary, _full = read_real_series(path)
-        margin, h_max_abs, h_max_l2 = score_with_h_stats(scorer, values, protocol, device)
+        margin, h_max_abs, h_max_l2, z7_max_l2 = score_with_stats(scorer, values, protocol, device)
         y = labels.astype(np.int32)
         y0 = margin[y == 0]
         y1 = margin[y == 1]
@@ -153,6 +171,7 @@ def main() -> None:
                 "mean_y0": float(y0.mean()) if len(y0) else float("nan"),
                 "h_max_abs": h_max_abs,
                 "h_max_l2": h_max_l2,
+                "z7_max_l2": z7_max_l2,
                 "in_ref_exploded31": path.stem in ref_ids,
             }
         )
@@ -172,6 +191,8 @@ def main() -> None:
         "checkpoint_epoch": payload.get("epoch"),
         "experiment_id": cfg["experiment_id"],
         "final_norm": final_norm_mode(cfg),
+        "anomaly_head_mode": anomaly_head_mode(cfg),
+        "sublayer_norm": sublayer_norm_mode(cfg),
         "max_samples": cfg["split"].get("max_samples"),
         "elapsed_seconds": round(perf_counter() - t0, 2),
         "all": summarize_subset(rows),
@@ -179,8 +200,12 @@ def main() -> None:
         "ref_non_exploded669": summarize_subset(ok_rows),
         "norm_max_gt50_by_group": dict(sorted(exploded_by_ds.items())),
         "top10_norm_max": sorted(
-            [{"series_id": r["series_id"], "group": r["group"], "norm_max": round(r["norm_max"], 2), "h_max_l2": round(r["h_max_l2"], 1), "auc_pr": round(r["auc_pr"] * 100, 2)} for r in rows],
+            [{"series_id": r["series_id"], "group": r["group"], "norm_max": round(r["norm_max"], 2), "h_max_l2": round(r["h_max_l2"], 1), "z7_max_l2": round(r["z7_max_l2"], 1), "auc_pr": round(r["auc_pr"] * 100, 2)} for r in rows],
             key=lambda x: -x["norm_max"],
+        )[:10],
+        "top10_z7_l2": sorted(
+            [{"series_id": r["series_id"], "group": r["group"], "z7_max_l2": round(r["z7_max_l2"], 1), "h_max_l2": round(r["h_max_l2"], 1), "norm_max": round(r["norm_max"], 2), "auc_pr": round(r["auc_pr"] * 100, 2)} for r in rows],
+            key=lambda x: -x["z7_max_l2"],
         )[:10],
     }
 
@@ -194,7 +219,7 @@ def main() -> None:
             f"grp_AP={s['group_macro_auc_pr']*100:5.2f} ser_AP={s['series_macro_auc_pr']*100:5.2f} "
             f"ser_ROC={s['series_macro_auc_roc']*100:5.2f} | "
             f"norm>50={s['norm_max_gt50']:2d} (>100={s['norm_max_gt100']:2d}) | "
-            f"max_h_l2={s['max_h_l2']:7.1f} p95_h_l2={s['p95_h_l2']:6.1f} | "
+            f"max_h_l2={s['max_h_l2']:7.1f} max_z7_l2={s['max_z7_l2']:7.1f} | "
             f"y0={s['mean_y0_logit']:6.2f} y1={s['mean_y1_logit']:5.2f} gap={s['mean_logit_gap']:5.2f}"
         )
     print("  norm_max>50 by group:", report["norm_max_gt50_by_group"])

@@ -5,7 +5,9 @@ from torch.utils.checkpoint import checkpoint
 from time_rcd._core.ts_encoder_bi_bias import RMSNorm, TimeSeriesEncoder
 from .losses import NORMAL_REFERENCE_VARIANTS
 
-FINAL_NORM_MODES = {"none", "rms_post_proj", "log_rms_post_proj"}
+FINAL_NORM_MODES = {"none", "rms_post_proj", "log_rms_post_proj", "rms_pre_proj"}
+ANOMALY_HEAD_MODES = {"standard", "radial_angular"}
+SUBLAYER_NORM_MODES = {"none", "peri_ln"}
 
 
 class LogRMSNorm(nn.Module):
@@ -29,10 +31,96 @@ class LogRMSNorm(nn.Module):
         return out.to(orig_dtype)
 
 
+class PostNormSublayer(nn.Module):
+    """Wrap a Transformer sublayer (self_attn or mlp) with output-side RMSNorm (Peri-LN)."""
+
+    def __init__(self, sublayer: nn.Module, norm: nn.Module):
+        super().__init__()
+        self.sublayer = sublayer
+        self.norm = norm
+
+    def forward(self, *args, **kwargs) -> torch.Tensor:
+        return self.norm(self.sublayer(*args, **kwargs))
+
+
+class PreNormLinear(nn.Module):
+    """Apply normalization immediately before an existing Linear projection."""
+
+    def __init__(self, norm: nn.Module, linear: nn.Linear):
+        super().__init__()
+        self.norm = norm
+        self.linear = linear
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.linear(self.norm(x))
+
+
+class RadialAngularAnomalyHead(nn.Module):
+    """Decoupled radial-angular anomaly head: [RMSNorm(h_t), r_tilde_t] -> MLP.
+
+    r_tilde_t = log(rms(h_t)) - mean_V(log(rms(h))), where V is the set of
+    valid (unmasked, non-padding) timesteps in the window. Zero tunable
+    hyperparameters, strictly invariant to global positive rescaling,
+    identically zero on constant-norm windows, and isolated from padding.
+    """
+
+    def __init__(self, d_proj: int, dropout: float, eps: float = 1e-8):
+        super().__init__()
+        self.eps = float(eps)
+        self.angular_norm = RMSNorm(d_proj, eps=self.eps)
+        self.mlp = nn.Sequential(
+            nn.Linear(d_proj + 1, d_proj // 2),
+            nn.GELU(),
+            nn.Dropout(float(dropout)),
+            nn.Linear(d_proj // 2, 2),
+        )
+        for layer in self.mlp:
+            if isinstance(layer, nn.Linear):
+                nn.init.xavier_normal_(layer.weight)
+                nn.init.zeros_(layer.bias)
+
+    def relative_log_radial(self, h: torch.Tensor, valid_mask: torch.Tensor | None = None) -> torch.Tensor:
+        h_f = h.float()
+        rms = torch.sqrt(h_f.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        log_s = torch.log(rms)
+        if valid_mask is None:
+            mean_log_s = log_s.mean(dim=1, keepdim=True)
+        else:
+            m = valid_mask.to(device=h.device, dtype=torch.bool)
+            if m.shape != h.shape[:2]:
+                raise ValueError(f"valid_mask shape {tuple(m.shape)} does not match h[:2] {tuple(h.shape[:2])}")
+            m_f = m.reshape(m.shape[0], m.shape[1], *([1] * (h.ndim - 2))).float()
+            count = m_f.sum(dim=1, keepdim=True)
+            masked_mean = (log_s * m_f).sum(dim=1, keepdim=True) / count.clamp_min(1.0)
+            fallback_mean = log_s.mean(dim=1, keepdim=True)
+            mean_log_s = torch.where(count > 0, masked_mean, fallback_mean)
+        return (log_s - mean_log_s).to(h.dtype)
+
+    def forward(self, h: torch.Tensor, valid_mask: torch.Tensor | None = None) -> torch.Tensor:
+        u = self.angular_norm(h)
+        r_tilde = self.relative_log_radial(h, valid_mask)
+        feat = torch.cat([u, r_tilde], dim=-1)
+        return self.mlp(feat)
+
+
 def final_norm_mode(config: dict) -> str:
     mode = str(config["model"].get("final_norm", "none"))
     if mode not in FINAL_NORM_MODES:
         raise ValueError(f"model.final_norm must be one of {sorted(FINAL_NORM_MODES)}, got {mode!r}")
+    return mode
+
+
+def anomaly_head_mode(config: dict) -> str:
+    mode = str(config["model"].get("anomaly_head_mode", "standard"))
+    if mode not in ANOMALY_HEAD_MODES:
+        raise ValueError(f"model.anomaly_head_mode must be one of {sorted(ANOMALY_HEAD_MODES)}, got {mode!r}")
+    return mode
+
+
+def sublayer_norm_mode(config: dict) -> str:
+    mode = str(config["model"].get("sublayer_norm", "none"))
+    if mode not in SUBLAYER_NORM_MODES:
+        raise ValueError(f"model.sublayer_norm must be one of {sorted(SUBLAYER_NORM_MODES)}, got {mode!r}")
     return mode
 
 
@@ -68,6 +156,13 @@ class AblationPretrainModel(nn.Module):
             nn.Linear(d_proj // 2, 2),
         )
         self._init_heads()
+        self.sublayer_norm = sublayer_norm_mode(config)
+        if self.sublayer_norm == "peri_ln":
+            d_model = int(config["model"]["d_model"])
+            with torch.random.fork_rng(devices=[]):
+                for layer in self.encoder.transformer_encoder.layers:
+                    layer.self_attn = PostNormSublayer(layer.self_attn, RMSNorm(d_model))
+                    layer.mlp = PostNormSublayer(layer.mlp, RMSNorm(d_model))
         self.final_norm: nn.Module | None = None
         norm_mode = final_norm_mode(config)
         if norm_mode == "rms_post_proj":
@@ -76,6 +171,18 @@ class AblationPretrainModel(nn.Module):
         elif norm_mode == "log_rms_post_proj":
             with torch.random.fork_rng(devices=[]):
                 self.final_norm = LogRMSNorm(d_proj)
+        elif norm_mode == "rms_pre_proj":
+            with torch.random.fork_rng(devices=[]):
+                self.encoder.projection_layer = PreNormLinear(
+                    RMSNorm(int(config["model"]["d_model"])),
+                    self.encoder.projection_layer,
+                )
+        self.anomaly_head_mode = anomaly_head_mode(config)
+        if self.anomaly_head_mode == "radial_angular":
+            # Fork RNG so shared encoder, reconstruction_head, and normal_reference_head
+            # keep bit-identical initialization to baseline runs.
+            with torch.random.fork_rng(devices=[]):
+                self.anomaly_head = RadialAngularAnomalyHead(d_proj, float(config["model"]["dropout"]))
         self.normal_reference_head = None
         if config["experiment_id"] in NORMAL_REFERENCE_VARIANTS:
             # Preserve P0's shared parameter initialization and CPU RNG position.
@@ -105,6 +212,11 @@ class AblationPretrainModel(nn.Module):
             h = self.final_norm(h)
         return h
 
+    def classify(self, h: torch.Tensor, valid_mask: torch.Tensor | None = None) -> torch.Tensor:
+        if self.anomaly_head_mode == "radial_angular":
+            return self.anomaly_head(h, valid_mask).mean(dim=-2)
+        return self.anomaly_head(h).mean(dim=-2)
+
     def forward(self, x: torch.Tensor, encoder_mask: torch.Tensor) -> dict[str, torch.Tensor]:
         h = self.encode(x, encoder_mask)
         # Two full-length MLP heads otherwise retain twice the large activations.
@@ -115,7 +227,7 @@ class AblationPretrainModel(nn.Module):
                                         preserve_rng_state=True).squeeze(-1)
         else:
             reconstruction = self.reconstruction_head(h).squeeze(-1)
-        logits = self.anomaly_head(h).mean(dim=-2)
+        logits = self.classify(h, encoder_mask)
         output = {"h": h, "reconstruction": reconstruction, "logits": logits}
         if self.normal_reference_head is not None:
             if checkpoint_heads:

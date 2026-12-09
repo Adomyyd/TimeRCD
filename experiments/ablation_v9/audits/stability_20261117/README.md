@@ -45,5 +45,6 @@ P0 正常完成后自动启动 P1，失败或中断时队列停止。两组在�
 - 历史 padding 两组各保留 best 与末轮（official 31/38，ignore 26/33）。
 - 11-21 删除稳定 P0 的 epoch 25、稳定 P1 的 epoch 29，合计 905,447,692 字节。
 - 11-24 删除稳定 P1 的 epoch 0（原为首次事件前驱）、历史 padding 的中间轮次和 P2 的 epoch 39；事件张量包已随临时快照退役。
+- 12-08 将 padding 最终结论补入根目录《实验记录》和 `RESULTS.md` 后，删除两组历史 padding 的全部 4 份权重与两组评测的 `scores/*.npz`，保留训练/评测元数据、日志、`metrics/` 和逐序列指标 CSV。删除账本见 `experiments/_archive/cleanup_padding_20261208.json`。
 
 退役的完整输入 P1（`p1_official_dp_20261115_005859`）和中断的混合评测（`p0_official_stable_20261117_130401_eval_20261120_s200_r700`）已移出 runs。`experiments/_archive/retired_runs_20261121.tar.gz` 保存两目录的 36 份文件，移除前逐文件核对 SHA-256。旧 registry 记录保留用于追溯。需要复查合成序列 31454 时，可从包内恢复混合评测目录至 `runs/` 供原探针读取。中断评测不计入结果表。

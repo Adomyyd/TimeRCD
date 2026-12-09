@@ -45,7 +45,7 @@ def epoch_run(model, data, batches, micro, width, optimizer=None):
             with torch.no_grad():
                 hidden = model.encode(x, valid) if hasattr(model, "encode") else model.encoder(x, valid)
             with torch.set_grad_enabled(optimizer is not None):
-                logits = head(hidden).mean(dim=-2)
+                logits = model.classify(hidden, valid) if hasattr(model, "classify") else head(hidden).mean(dim=-2)
                 loss = cross_entropy(logits[valid], y[valid], reduction='sum')
                 if not torch.isfinite(loss):
                     raise FloatingPointError('Nonfinite full-window CE')

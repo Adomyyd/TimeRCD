@@ -103,11 +103,14 @@ class DetectionHead(nn.Module):
         self.encoder = core.encoder
         self.final_norm = getattr(core, "final_norm", None)
         self.anomaly_head = core.anomaly_head
+        self.anomaly_head_mode = getattr(core, "anomaly_head_mode", "standard")
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         h = self.encoder(x, mask)
         if self.final_norm is not None:
             h = self.final_norm(h)
+        if self.anomaly_head_mode == "radial_angular":
+            return self.anomaly_head(h, mask).mean(dim=-2)
         return self.anomaly_head(h).mean(dim=-2)
 
 
