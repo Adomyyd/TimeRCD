@@ -21,7 +21,7 @@ from timercd_lab.train import run_smoke, set_seed, train_model
 
 @pytest.fixture
 def tiny_config(tmp_path):
-    config = resolve_config("p0", runtime="single_gpu", batch_size=4, epochs=2).raw
+    config = resolve_config("p0", protocol="legacy_400k_wd1e5", runtime="single_gpu", batch_size=4, epochs=2).raw
     config["runtime"].update(device="cpu", parallel="none", gpu_ids=None)
     config["model"].update(
         d_model=32, d_proj=8, patch_size=4, num_layers=1, num_heads=4,
@@ -50,7 +50,7 @@ def train_tiny(tiny_config):
     def run(method: str, name: str, epochs: int = 2, diagnostics: bool = False):
         config = copy.deepcopy(tiny_config)
         config["experiment_id"] = "p0_mask_x" if method == "p0" else "p1_mask_x_normal_clean"
-        if method == "p1_clean":
+        if method == "p1":
             config["loss"]["normal_reference_weight"] = 1.0
             config["loss"]["normal_reference_conflict_atol"] = 1e-5
         config["optimization"]["epochs"] = epochs

@@ -19,8 +19,8 @@ from .train import benchmark, run_smoke, set_seed, train_model
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--method", choices=["p0", "p1_clean"], required=True)
-    parser.add_argument("--protocol", default="stable_400k")
+    parser.add_argument("--method", choices=["p0", "p1"], required=True)
+    parser.add_argument("--protocol", default="opt_80k")
     parser.add_argument("--runtime", choices=["single_gpu", "dual_gpu"], default="single_gpu")
     parser.add_argument("--batch-size", type=int)
     parser.add_argument("--epochs", type=int)
@@ -39,7 +39,7 @@ def _diagnostics(parser: argparse.ArgumentParser) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="timercd-lab", description="P0/P1-clean experiment framework")
+    parser = argparse.ArgumentParser(prog="timercd-lab", description="Time-RCD P0/P1/P1-S/P2 experiment framework")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("doctor")
@@ -60,7 +60,7 @@ def parse_args() -> argparse.Namespace:
     source = evaluate.add_mutually_exclusive_group(required=True)
     source.add_argument("--run")
     source.add_argument("--legacy-checkpoint")
-    evaluate.add_argument("--method", choices=["p0", "p1_clean"])
+    evaluate.add_argument("--method", choices=["p0", "p1"])
     evaluate.add_argument("--runtime", choices=["single_gpu", "dual_gpu"], default="single_gpu")
     evaluate.add_argument("--checkpoint")
     evaluate.add_argument("--protocol", default="official_real700")

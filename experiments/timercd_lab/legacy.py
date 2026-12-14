@@ -21,9 +21,9 @@ def load_legacy_checkpoint(
     method: str,
     runtime_overrides: dict | None = None,
 ) -> tuple[ExperimentConfig, torch.nn.Module, int]:
-    expected = {"p0": P0_VARIANT, "p1_clean": P1_CLEAN_VARIANT}.get(method)
+    expected = {"p0": P0_VARIANT, "p1": P1_CLEAN_VARIANT}.get(method)
     if expected is None:
-        raise ValueError("method must be 'p0' or 'p1_clean'")
+        raise ValueError("method must be 'p0' or 'p1'")
     path = Path(checkpoint)
     if not path.is_file():
         raise FileNotFoundError(path)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone config-driven trainer for the decoupled BlindSpotCounterfactualBranch (Gate 2A / 2B)."""
+"""Standalone config-driven trainer for the decoupled P2 BlindSpotCounterfactualBranch."""
 from __future__ import annotations
 
 import argparse

@@ -10,7 +10,7 @@ from .losses import NORMAL_REFERENCE_VARIANTS
 
 
 class TimeSeriesModel(nn.Module):
-    """Shared P0/P1-clean model."""
+    """Shared P0/P1 backbone model."""
 
     def __init__(self, config: dict):
         super().__init__()

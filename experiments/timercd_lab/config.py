@@ -93,12 +93,12 @@ def validate_config(raw: dict[str, Any]) -> None:
     if not all(math.isfinite(weight) and weight >= 0 for weight in weights):
         raise ValueError("loss weights must be finite and non-negative")
     if raw["experiment_id"] in NORMAL_REFERENCE_VARIANTS and normal_weight <= 0:
-        raise ValueError("P1-clean requires positive loss.normal_reference_weight")
+        raise ValueError("P1 requires positive loss.normal_reference_weight")
     if raw["experiment_id"] == P0_VARIANT and normal_weight != 0:
         raise ValueError("P0 has no normal reference head")
     if raw["experiment_id"] == P1_CLEAN_VARIANT:
         if float(raw["loss"].get("normal_reference_conflict_atol", 1e-5)) != 1e-5:
-            raise ValueError("P1-clean conflict tolerance is frozen at 1e-5")
+            raise ValueError("P1 conflict tolerance is frozen at 1e-5")
     validate_classification_padding(raw["loss"].get("classification_padding", "official"))
     if float(raw["loss"]["reconstruction_weight"]) + float(raw["loss"]["classification_weight"]) <= 0:
         raise ValueError("at least one primary loss weight must be positive")

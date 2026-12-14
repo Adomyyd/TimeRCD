@@ -10,7 +10,7 @@ from .paths import EXPERIMENTS_ROOT, resolve_repo_path
 
 METHODS = {
     "p0": ("p0.json", "p0_mask_x"),
-    "p1_clean": ("p1_clean.json", "p1_mask_x_normal_clean"),
+    "p1": ("p1.json", "p1_mask_x_normal_clean"),
 }
 
 
@@ -33,7 +33,7 @@ def _merge(base: dict, overlay: dict) -> dict:
 
 def resolve_config(
     method: str,
-    protocol: str = "stable_400k",
+    protocol: str = "opt_80k",
     runtime: str = "single_gpu",
     *,
     batch_size: int | None = None,

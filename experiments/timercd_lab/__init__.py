@@ -1,4 +1,4 @@
-"""Time-RCD P0/P1-clean experiment framework."""
+"""Time-RCD P0/P1/P1-S/P2 experiment framework."""
 
 from .paths import configure_environment
 

@@ -11,7 +11,7 @@ from timercd_lab.models import build_model, prepare_model
 from timercd_lab.train import run_smoke, set_seed, train_model
 
 
-@pytest.mark.parametrize("method", ["p0", "p1_clean"])
+@pytest.mark.parametrize("method", ["p0", "p1"])
 def test_training_loop_and_checkpoint_selection(tmp_path, train_tiny, method):
     config, run_dir, result = train_tiny(method, tmp_path / method, epochs=2)
     assert result["status"] == "completed"
@@ -19,7 +19,7 @@ def test_training_loop_and_checkpoint_selection(tmp_path, train_tiny, method):
     payload = torch.load(run_dir / "checkpoints/best.pth", map_location="cpu", weights_only=False)
     assert payload["config"]["experiment_id"] == config["experiment_id"]
     assert "rng" in payload["training_state"]
-    if method == "p1_clean":
+    if method == "p1":
         assert (run_dir / "checkpoints/best_recon_cls.pth").is_file()
         assert result["best_recon_cls_epoch"] in (0, 1)
     else:
@@ -69,14 +69,14 @@ def assert_rng_equal(actual, expected):
     assert all(torch.equal(a, b) for a, b in zip(actual["torch_cuda"], expected["torch_cuda"]))
 
 
-@pytest.mark.parametrize("method", ["p0", "p1_clean"])
+@pytest.mark.parametrize("method", ["p0", "p1"])
 def test_diagnostics_do_not_change_training(tmp_path, tiny_config, method):
     configs = []
     checkpoints = []
     for enabled in (False, True):
         config = copy.deepcopy(tiny_config)
         config["experiment_id"] = "p0_mask_x" if method == "p0" else "p1_mask_x_normal_clean"
-        if method == "p1_clean":
+        if method == "p1":
             config["loss"]["normal_reference_weight"] = 1.0
             config["loss"]["normal_reference_conflict_atol"] = 1e-5
         if enabled:

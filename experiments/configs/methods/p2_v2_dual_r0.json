@@ -1,5 +1,5 @@
 {
-  "experiment_id": "g2a_blindspot_dual_cross_r0",
+  "experiment_id": "p2_v2_dual_r0",
   "frozen_backbone_run": "p1_fast80k_ga8_wd1e2_2d_20261209",
   "blindspot": {
     "patch_size": 16,
@@ -8,7 +8,9 @@
     "num_heads": 4,
     "ff_mult": 4,
     "dropout": 0.1,
-    "radii": [0],
+    "radii": [
+      0
+    ],
     "share_direction_weights": false,
     "heteroscedastic": false,
     "top_cross_fusion": true,
@@ -17,7 +19,7 @@
   },
   "loss": {
     "target_key": "x0",
-    "conflict_atol": 1e-5,
+    "conflict_atol": 1e-05,
     "beta_nll": null
   },
   "data": {
@@ -46,12 +48,17 @@
       "kind": "warmup_cosine",
       "warmup_epochs": 1,
       "total_epochs": 20,
-      "min_lr": 0.00005,
+      "min_lr": 5e-05,
       "start_factor": 0.1
     }
   },
   "runtime": {
     "seed": 72,
-    "gpu_ids": [0, 1, 2, 3]
+    "gpu_ids": [
+      0,
+      1,
+      2,
+      3
+    ]
   }
 }

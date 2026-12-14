@@ -1,32 +1,46 @@
 # Time-RCD 项目协作与工程规范
 
-本文件定义 v10 框架下的工程与实验操作约束。研究问题、方法细节与实验结果分别只维护在各自唯一事实来源中，**禁止跨文档重复抄写结论**：
+本文件定义本仓库的统一实验代号、工程约束与协作边界。研究问题、方法公式与实验记录分别只维护在各自唯一事实来源中，**禁止跨文档重复抄写结论**：
 
 | 文档 | 唯一职责 |
 |---|---|
-| `AGENTS.md`（本文件） | 协作铁律、v10 入口约束、对照协议与资产保护规则 |
-| [研究问题和思路](研究问题和思路.md) | 论文研究主线、命题证伪状态、下一步 RQ 与相关工作边界 |
-| [方法设计](方法设计.md) | v10 冻结实现公式、目标优化/双路架构设计与升格门禁定义 |
-| [实验记录](实验记录.md) | 有效基线总表、关键裁决证据摘要、活跃待办与历史归档索引 |
+| `AGENTS.md`（本文件） | 统一代号约定、运行入口、对照铁律与资产保护规则 |
+| [研究问题和思路.md](研究问题和思路.md) | 研究主线、命题验证状态、数据边界与相关工作定位 |
+| [方法设计.md](方法设计.md) | `P0 → P1 → P1-S → P2` 模型/损失公式、消融设计与 5 项硬门禁 |
+| [实验记录.md](实验记录.md) | 全阶段官方成绩单、当前行动清单、运行登记与历史归档索引 |
 
 运行状态一律以 `experiments/runs/<run-id>/status.json`、日志和实际进程为准。历史授权仅适用于对应运行。
 
+## 统一实验代号约定
+
+所有文档、配置与新运行统一沿用一条唯一主线 **`P0 → P1 → P1-S → P2`**，不再使用任何过程性临时称呼（已停用：`P1-clean`、配方 1A/1B、硬任务 1/2、方向 1/2/3、第一/二/三关、Gate/G2a、v10）；早期已退役方案不再占用 `P1 / P2` 代号（归档索引中统一称“早期未清洗版”“早期仅异常块版”）：
+
+| 正式代号 | 代码 / 配置标识 | 定义 |
+|---|---|---|
+| **`P0`** | `--method p0` | 原生 TimeRCD 基线（15% 遮挡观测重构 $L_x$ + 分类 $L_c$） |
+| **`P1`** | `--method p1` | 干净反事实正常参考监督（$L_x + L_c + \lambda_n L_n$，冲突清洗 `atol=1e-5` + 固定分母 `\|A\|`） |
+| **`P0-S` / `P1-S`** | `--protocol opt_80k` / `opt_400k` | 稳态优化改进版（在 `P0 / P1` 上叠加 `grad_accum_steps=8` + 仅 2D `weight_decay=1e-2` 防爆配方） |
+| **`P1-S (4-phase)`** | — | 冻结 `P1-S` 主干的 4 相位掩码非否决融合离线参考上限 |
+| **`P2`** | `experiments/configs/methods/p2_*.json` | 单次前向无泄漏 1D 移位盲点双路融合架构（默认叠加稳态优化协议），演进变体记作 `P2-v1 / P2-v2 / P2-v3a / P2-v3b / P2-v3c`，审稿消融对照记作 `P2-obs`（目标改观测 $X$）与 `P2-cls`（等参数量纯分类旁路） |
+
+数据规模统一以 `80k` / `400k` 前缀标明（如 `80k P1-S`、`400k P1`、`80k P2-v3a`）。仅用于复现早期未稳态化 `wd=1e-5, ga=1` 基线的协议明确命名为 `legacy_400k_wd1e5`，**禁止误作默认协议**。
+
 ## 开发与运行规范
 
-- **统一入口**：所有实验通过 `python -m experiments.timercd_lab` 执行（`doctor`、`validate`、`smoke`、`bench`、`train`、`evaluate`、`runs`），详见 [experiments/README.md](experiments/README.md)。当前冻结主干实现为 `p0` 与 `p1_clean`；已退役的 `P1`、`P2`、`Peri-LN` 等不保留兼容层，源码统一通过 Git 基线 `50839e2` 追溯。
-- **配置与逻辑分离**：新方法、新优化配方或新协议通过 `experiments/configs/` 分层配置接入，不得在训练脚本里硬编码一次性分支。入口必须保存解析后的完整配置快照，并校验关键组合、损失分母与失败路径。
-- **回归门禁**：修改 `experiments/timercd_lab/` 核心实现前先检查调用关系与未提交改动；修改后必须通过 `python -m pytest experiments/tests -q`（含 `tests/golden/` 数值回归基准）。
+- **统一入口**：主干训练与评测通过 `python -m experiments.timercd_lab` 执行（`doctor`、`validate`、`smoke`、`bench`、`train`、`evaluate`、`runs`）；当前冻主干 `P2` 盲点支路独立训练脚本为 `experiments/timercd_lab/train_blindspot.py`（待 `P2` 定型后并入统一 CLI），详见 [experiments/README.md](experiments/README.md)。
+- **配置与逻辑分离**：新方法、新优化协议或新消融通过 `experiments/configs/` 分层配置接入，不得在训练脚本里硬编码一次性分支。入口必须保存解析后的完整配置快照，并校验关键组合、损失分母与失败路径。
+- **回归门禁**：修改 `experiments/timercd_lab/` 核心实现前先检查调用关系与未提交改动；修改后必须通过 `python -m pytest experiments/tests -q`（含 `tests/golden/` 数值回归基准与盲点零泄漏自动求导断言）。
 - **授权边界**：未获当前任务明确授权，不得启动或恢复正式训练、生成大规模数据、运行全量耗时评测、覆写已有 run 目录或替换官方权重。明确区分 `doctor`/`validate`/`smoke` 与正式任务。
-- **环境与书写**：命令示例从仓库根目录执行，使用相对路径与 `python`。共享文档不记录主机名、GPU 型号或本机绝对路径。临时文件集中在项目内并在收尾时清理。
+- **环境与书写**：命令示例从仓库根目录执行，使用相对路径与 `python`。共享文档不记录主机名、GPU 型号、IP 或本机绝对路径。临时文件集中在项目内并在收尾时清理。
 
 ## 对照与评测铁律
 
-- **同协议配对**：消融对照必须共享同一份数据与划分、采样器（长度分桶）、等效总 batch、梯度累积步数、优化器分组与权重衰减、随机种子和并行协议。主线分类 padding 固定为 `official`（历史对照已证实 `official` 与 `ignore` 平台期无可分辨差异）。
-- **配置透明**：编码器 `patch_size` 与遮挡块 `mask_patch_size` 分开配置（当前均为 `16`，比例 `0.15`）。`DataParallel` 按样本分卡，先在全 batch 上完成标准化与遮挡生成，再汇总计算损失；保存不带并行包装的完整权重。诊断只观察，优化控制独立于可移除的诊断模块。
-- **训练与评测分离**：训练验证（合成集）与正式检测评测（`official_real700`，700 条 `TSB-AD-U`，5000 点滑窗）严格分离。合成重构或验证损失下降本身不足以推出真实检测改善。
-- **门禁不可缺项**：80k 快筛与 400k 验证均须完整核对 [方法设计](方法设计.md#6-评测协议与升格门禁) 中的全部硬门禁，尤其必须包含官方口径的 `UCR Recall-T / F1-T`、`norm_max > 50` 计数、未爆炸 669 条、11 组 macro 及关键子集（`ev_len <= 3`、`YAHOO`、`IOPS/WSD/TODS`、`zmax >= 8`）。
+- **同协议配对**：消融对照必须共享同一份数据与划分、采样器（长度分桶）、等效总 batch、梯度累积步数、优化器分组与权重衰减、随机种子和并行协议。主线分类 padding 固定为 `official`。
+- **配置透明**：编码器 `patch_size` 与遮挡块 `mask_patch_size` 分开配置（均为 `16`，遮挡比例 `0.15`）。`DataParallel` 按样本分卡，先在全 batch 上完成标准化与遮挡生成，再汇总计算损失；保存不带并行包装的完整权重。诊断只观察，优化控制独立于可移除的诊断模块。
+- **零泄漏分离**：训练与融合参数标定（合成验证集）和正式检测评测（`official_real700`，700 条 `TSB-AD-U`，5000 点滑窗）严格分离。**严禁在 `TSB-AD-U` 上调任何融合阈值、温度或归一化超参**。
+- **门禁不可缺项**：80k 快筛与 400k 正式验证均须完整核对 [方法设计.md](方法设计.md#6-评测协议与-5-项硬门禁) 中的全部 5 项硬门禁，尤其必须包含官方口径的 `UCR Recall-T / F1-T`、`norm_max > 50` 计数、未爆炸 669 条、11 组 macro 及关键子集（`ev_len <= 3`、`YAHOO`、`IOPS/WSD/TODS`、`zmax >= 8`）。
 
 ## 文档同步与资产保护
 
-- **实验前后同步**：实验前在 [实验记录](实验记录.md) 登记目标与对照配置，完成后只更新事实表与状态；算法或配置接口变动同步更新 [方法设计](方法设计.md) 与 [experiments/README.md](experiments/README.md)；研究假设状态变化同步更新 [研究问题和思路](研究问题和思路.md)。
-- **只读资产**：`experiments/data/`、`experiments/checkpoints/legacy/`、`experiments/evidence/` 与 `experiments/archive/` 为只读追溯资产，清理前须核实引用、影响并获授权。迁移与清理账本见 [MIGRATION.md](experiments/MIGRATION.md) 与 [archive/README.md](experiments/archive/README.md)。
+- **实验前后同步**：实验前在 [实验记录.md](实验记录.md) 登记目标与对照配置，完成后只更新事实表与状态；算法或配置接口变动同步更新 [方法设计.md](方法设计.md) 与 [experiments/README.md](experiments/README.md)；研究假设状态变化同步更新 [研究问题和思路.md](研究问题和思路.md)。
+- **只读资产**：`experiments/data/`、`experiments/checkpoints/legacy/`、`experiments/evidence/`、`experiments/archive/` 及已有 `experiments/runs/<run-id>/` 目录为只读追溯资产（包含历史命名），不得改名、覆写或未经授权删除。

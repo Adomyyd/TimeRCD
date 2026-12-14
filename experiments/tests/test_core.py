@@ -14,7 +14,7 @@ from timercd_lab.losses import compute_losses, reference_conflict_atol
 from timercd_lab.models import build_model
 
 
-def test_only_p0_and_p1_clean_are_accepted():
+def test_only_p0_and_p1_are_accepted():
     config = resolve_config("p0").raw
     for retired in ("p1_mask_x_normal", "p2_mask_x_normal_anomaly_patch", "p1_full_x"):
         changed = copy.deepcopy(config)
@@ -28,8 +28,8 @@ def test_only_p0_and_p1_clean_are_accepted():
             validate_config(changed)
 
 
-def test_p1_clean_conflict_tolerance_is_frozen():
-    config = resolve_config("p1_clean").raw
+def test_p1_conflict_tolerance_is_frozen():
+    config = resolve_config("p1").raw
     config["loss"]["normal_reference_conflict_atol"] = 1e-4
     with pytest.raises(ValueError, match="frozen"):
         validate_config(config)
@@ -47,7 +47,7 @@ def test_patch_mask_and_input_mask_are_consistent():
     assert (masked[mask] == 0).all()
 
 
-def test_p1_clean_uses_fixed_denominator_and_filters_only_conflicts():
+def test_p1_uses_fixed_denominator_and_filters_only_conflicts():
     x = torch.tensor([[[1.0], [2.0], [3.0], [4.0]]])
     x0 = torch.tensor([[[1.0], [9.0], [3.0], [4.0]]])
     batch = {
@@ -91,10 +91,11 @@ def test_shared_initialization_and_single_forward_are_preserved():
     assert torch.equal(base(x, visible)["logits"], model(x, visible)["logits"])
 
 
-@pytest.mark.parametrize("method", ["p0", "p1_clean"])
+@pytest.mark.parametrize("method", ["p0", "p1"])
 def test_fixed_batch_matches_frozen_legacy_golden(method):
     golden_dir = Path(__file__).parent / "golden"
-    record = torch.load(golden_dir / f"{method}.pt", map_location="cpu", weights_only=False)
+    golden_file = "p0.pt" if method == "p0" else "p1_clean.pt"
+    record = torch.load(golden_dir / golden_file, map_location="cpu", weights_only=False)
     metadata = json.loads((golden_dir / "summary.json").read_text(encoding="utf-8"))
     exact = torch.__version__ == metadata["torch"]
 
@@ -206,3 +207,17 @@ def test_parallel_metric_worker_pool_executes_multiple_jobs():
     assert set(r1) == set(METRIC_KEYS)
     assert set(r2) == set(METRIC_KEYS)
     assert r1["AUC-PR"] > 0.5
+
+
+@pytest.mark.parametrize("protocol", ["opt_80k", "opt_400k", "legacy_400k_wd1e5"])
+@pytest.mark.parametrize("method", ["p0", "p1"])
+def test_all_protocols_resolve_and_validate(method, protocol):
+    cfg = resolve_config(method, protocol=protocol, runtime="single_gpu")
+    assert cfg.experiment_id == ("p0_mask_x" if method == "p0" else "p1_mask_x_normal_clean")
+    if protocol in ("opt_80k", "opt_400k"):
+        assert cfg.raw["optimization"]["grad_accum_steps"] == 8
+        assert cfg.raw["optimization"]["weight_decay"] == pytest.approx(0.01)
+        assert cfg.raw["optimization"]["weight_decay_2d_only"] is True
+    else:
+        assert cfg.raw["optimization"].get("grad_accum_steps", 1) == 1
+        assert cfg.raw["optimization"]["weight_decay"] == pytest.approx(1e-5)
