@@ -12,8 +12,8 @@
 
 | 路径 | 职责 |
 |---|---|
-| `timercd_lab/` | 实验框架核心：配置、数据、模型、损失、训练、评测、盲点支路、诊断与产物管理 |
-| `configs/methods/` | `p0.json`、`p1.json` 及 `p2_v1_shared_r0.json` / `p2_v2_dual_r0.json` / `p2_v3a_dual_r02_mse.json` / `p2_v3b_dual_r02_bnll.json` |
+| `timercd_lab/` | 实验框架核心：配置、数据、模型、损失、训练、评测、盲点支路（`blindspot.py` / `train_blindspot.py`）、纯分类旁路对照（`side_cls.py` / `train_side_cls.py`）、诊断与产物管理 |
+| `configs/methods/` | `p0.json`、`p1.json` 及 `p2_v1_shared_r0.json` / `p2_v2_dual_r0.json` / `p2_v3a_dual_r02_mse.json` / `p2_v3b_dual_r02_bnll.json` / `p2_obs_dual_r02_mse.json` / `p2_cls_side_branch.json` |
 | `configs/protocols/` | `opt_80k.json`（默认 80k 稳态协议）、`opt_400k.json`（400k 稳态协议）、`legacy_400k_wd1e5.json`（仅供复现早期 `wd=1e-5` 400k 基线） |
 | `configs/runtimes/` | `single_gpu.json` / `dual_gpu.json` |
 | `configs/evaluation/` | `official_real700.json`（`TSB-AD-U` 全量 700 条 5000 点滑窗官方评测协议） |

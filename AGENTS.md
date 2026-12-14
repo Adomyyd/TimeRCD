@@ -27,7 +27,7 @@
 
 ## 开发与运行规范
 
-- **统一入口**：主干训练与评测通过 `python -m experiments.timercd_lab` 执行（`doctor`、`validate`、`smoke`、`bench`、`train`、`evaluate`、`runs`）；当前冻主干 `P2` 盲点支路独立训练脚本为 `experiments/timercd_lab/train_blindspot.py`（待 `P2` 定型后并入统一 CLI），详见 [experiments/README.md](experiments/README.md)。
+- **统一入口**：主干训练与评测通过 `python -m experiments.timercd_lab` 执行（`doctor`、`validate`、`smoke`、`bench`、`train`、`evaluate`、`runs`）；当前冻主干 `P2` 盲点支路独立训练脚本为 `experiments/timercd_lab/train_blindspot.py`，等参数纯分类旁路消融脚本为 `experiments/timercd_lab/train_side_cls.py`（待 `P2` 定型后并入统一 CLI），详见 [experiments/README.md](experiments/README.md)。
 - **配置与逻辑分离**：新方法、新优化协议或新消融通过 `experiments/configs/` 分层配置接入，不得在训练脚本里硬编码一次性分支。入口必须保存解析后的完整配置快照，并校验关键组合、损失分母与失败路径。
 - **回归门禁**：修改 `experiments/timercd_lab/` 核心实现前先检查调用关系与未提交改动；修改后必须通过 `python -m pytest experiments/tests -q`（含 `tests/golden/` 数值回归基准与盲点零泄漏自动求导断言）。
 - **授权边界**：未获当前任务明确授权，不得启动或恢复正式训练、生成大规模数据、运行全量耗时评测、覆写已有 run 目录或替换官方权重。明确区分 `doctor`/`validate`/`smoke` 与正式任务。
